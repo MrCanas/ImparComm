@@ -42,6 +42,7 @@ src/lib/graph, zoho   integraciones pendientes (stubs documentados)
 
 - Cada empleado solo lee sus relaciones (RLS sobre `auth.uid()`).
 - Administrador: superadmin de icam (`app_user_account.is_platform_admin`) o `crm.permisos.es_admin`.
+- Inversión (cuentas, suscripciones y movimientos de Zoho): `crm.permisos.ve_inversion` o administrador.
 - Bolsa común: `crm.permisos.ve_bolsa` o administrador. Un empleado está de baja si `app_user_account.is_active = false`.
 
 ## Integraciones
@@ -53,6 +54,7 @@ Todas vienen **apagadas** y se encienden poniendo su variable a `1` en Vercel. E
 | Captura de reuniones para la Agenda (webhook + repaso nocturno 02:00 UTC; ventana −30/+60 días, todas las reuniones) | `CALENDARIO_ENABLED` | Permiso de aplicación **Calendars.Read** con consentimiento del administrador · EIPD y política interna |
 | Cargo y teléfono desde la firma | `FIRMAS_ENABLED` | Mail.Read (ya concedido) · EIPD |
 | Email semanal, viernes 9:00 Madrid | `RESUMEN_SEMANAL_ENABLED` | Mail.Send (ya concedido) y `EMAIL_FROM` |
+| Zoho CRM en la ficha: «Crear en Zoho», datos distintos e inversión (se lee en vivo, no se guarda) | `ZOHO_CONTACTOS_ENABLED` | Credenciales `ZOHO_*` con scopes `ZohoCRM.modules.ALL`, `ZohoCRM.settings.READ` y `ZohoCRM.users.READ` (sin el último, el propietario es el usuario del token) |
 | Zoho CRM al marcar Contactado (contacto + Campaign del hito) | `ZOHO_SYNC_ENABLED` | Credenciales `ZOHO_*` con scopes de Contacts, Campaigns y Users · confirmar CRM Enterprise y el valor de `Member_Status` |
 
 Crons (`vercel.json`): `/api/cron/calendario` cada noche y `/api/cron/resumen-semanal` los viernes a las 7:00 y 8:00 UTC (solo actúa la que cae a las 9:00 en Madrid). Webhook de Graph: `/api/graph/notificaciones`.

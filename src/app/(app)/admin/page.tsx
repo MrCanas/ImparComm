@@ -25,7 +25,7 @@ const TABS = [
   { key: "equipos", label: "Equipos", ayuda: "Grupos de personas que comparten calendario y contactos entre sí. Cada miembro decide después qué comparte, en «Mis equipos»." },
   { key: "etiquetas", label: "Etiquetas", ayuda: "Las etiquetas que usa todo el equipo, cada cuánto toca volver a verse y los parámetros generales." },
   { key: "bonos", label: "Bonos", ayuda: "Los bonos conseguidos por puntos y si ya están pagados." },
-  { key: "permisos", label: "Permisos", ayuda: "Quién administra ImparComm y quién ve la bolsa común." },
+  { key: "permisos", label: "Permisos", ayuda: "Quién administra ImparComm, quién ve la bolsa común y quién ve la inversión de cada contacto." },
   { key: "integraciones", label: "Integraciones", ayuda: "El estado de las conexiones con Outlook, el correo y Zoho. Parte técnica." },
 ] as const;
 
@@ -84,9 +84,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   if (tab === "permisos") {
-    const { data, error } = await db.from("permisos").select("user_id, es_admin, ve_bolsa");
+    const { data, error } = await db.from("permisos").select("user_id, es_admin, ve_bolsa, ve_inversion");
     if (error) throw new Error(`permisos: ${error.message}`);
-    const filas = (data ?? []) as { user_id: string; es_admin: boolean; ve_bolsa: boolean }[];
+    const filas = (data ?? []) as { user_id: string; es_admin: boolean; ve_bolsa: boolean; ve_inversion: boolean }[];
     const nombres = await nombresEmpleados(db, filas.map((p) => p.user_id));
     contenido = <PermisosAdmin filas={filas.map((p) => ({ ...p, nombre: nombres.get(p.user_id) ?? p.user_id }))} />;
   }
@@ -101,7 +101,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const zohoVars = ["ZOHO_ACCOUNTS_URL", "ZOHO_API_DOMAIN", "ZOHO_CLIENT_ID", "ZOHO_CLIENT_SECRET", "ZOHO_REFRESH_TOKEN"];
     contenido = (
       <IntegracionesAdmin
-        flags={{ calendario: flags.calendario, firmas: flags.firmas, zoho: flags.zoho, resumen: flags.resumenSemanal }}
+        flags={{ calendario: flags.calendario, firmas: flags.firmas, zoho: flags.zoho, zohoContactos: flags.zohoContactos, resumen: flags.resumenSemanal }}
         graphRoles={Array.isArray(roles) ? roles : null}
         graphError={Array.isArray(roles) ? null : roles}
         zohoFaltan={zohoVars.filter((v) => !process.env[v]?.trim())}

@@ -9,7 +9,8 @@ import { sendGraphMail } from "@/lib/email/mailer";
 import { flags } from "@/lib/flags";
 import { sincronizarEmpleado, VENTANA_ADELANTE_DIAS } from "@/lib/graph/calendario";
 import { completarFirmas } from "@/lib/graph/firmas";
-import { registrarContactoEnZoho } from "@/lib/zoho/contactos";
+import { CAMPOS_ZOHO, type CampoZoho } from "@/lib/zoho/comparar";
+import { asegurarContacto, enlazarExistentes, llevarAZoho, registrarContactoEnZoho, valorEnZoho } from "@/lib/zoho/contactos";
 import { CANALES, type TipoEtiqueta } from "@/modules/crm/types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -52,7 +53,7 @@ function texto(v: FormDataEntryValue | null): string {
 
 // ─── Contactos ───────────────────────────────────────────────────────────────
 
-export async function altaManual(formData: FormData): Promise<ActionResult<{ personaId: string }>> {
+export async function altaManual(formData: FormData): Promise<ActionResult<{ personaId: string; zohoFallo: boolean }>> {
   try {
     const { db, user } = await getCrm();
     const nombre = texto(formData.get("nombre"));
@@ -91,8 +92,19 @@ export async function altaManual(formData: FormData): Promise<ActionResult<{ per
         .eq("estado", "nueva");
       if (errRel) throw new Error(errRel.message);
     }
+
+    // El contacto ya está guardado: si Zoho falla, se avisa y se reintenta desde la ficha.
+    let zohoFallo = false;
+    if (flags.zohoContactos && formData.get("zoho") === "on") {
+      try {
+        await asegurarContacto(personaId, user.email);
+      } catch (err) {
+        console.error("[zoho] altaManual", err instanceof Error ? err.message : err);
+        zohoFallo = true;
+      }
+    }
     revalidatePath("/", "layout");
-    return { ok: true, data: { personaId } };
+    return { ok: true, data: { personaId, zohoFallo } };
   } catch (err) {
     return fail(err);
   }
@@ -100,7 +112,7 @@ export async function altaManual(formData: FormData): Promise<ActionResult<{ per
 
 export async function actualizarPersona(personaId: string, formData: FormData): Promise<ActionResult> {
   try {
-    const { db } = await getCrm();
+    const { db, user } = await getCrm();
     const nombre = texto(formData.get("nombre"));
     const email = texto(formData.get("email")).toLowerCase() || null;
     const telefono = texto(formData.get("telefono")) || null;
@@ -120,17 +132,92 @@ export async function actualizarPersona(personaId: string, formData: FormData): 
       }
     }
 
-    const { error } = await db
+    const { data: guardada, error } = await db
       .from("personas")
       .update({ nombre, email, telefono, cargo: texto(formData.get("cargo")) || null, empresa_id: empresaId })
-      .eq("id", personaId);
+      .eq("id", personaId)
+      .select("zoho_id");
     if (error) {
       if (error.code === "23505") return { ok: false, error: "Ya existe otra persona con ese email" };
       throw new Error(error.message);
     }
+    // Ya en Zoho: se completa lo que allí esté vacío. Lo que difiera lo avisa la ficha.
+    if (flags.zohoContactos && guardada?.[0]?.zoho_id) {
+      try {
+        await asegurarContacto(personaId, user.email);
+      } catch (err) {
+        console.error("[zoho] actualizarPersona", err instanceof Error ? err.message : err);
+      }
+    }
     revalidatePath(`/contactos/${personaId}`);
     revalidatePath("/contactos");
     return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ─── Zoho CRM ────────────────────────────────────────────────────────────────
+
+/** ¿Tiene el empleado este contacto (suyo o compartido con su equipo)? Lo decide la RLS. */
+async function veContacto(db: Awaited<ReturnType<typeof getCrm>>["db"], personaId: string): Promise<boolean> {
+  const { data, error } = await db.from("relaciones").select("id").eq("persona_id", personaId).limit(1);
+  if (error) throw new Error(error.message);
+  return data.length > 0;
+}
+
+/** Botón «Crear en Zoho»: enlaza el que ya exista con su correo o crea uno nuevo. */
+export async function crearEnZoho(personaId: string): Promise<ActionResult<{ resultado: "creado" | "enlazado" }>> {
+  try {
+    const { db, user } = await getCrm();
+    if (!flags.zohoContactos) return { ok: false, error: "La conexión con Zoho está apagada" };
+    if (!(await veContacto(db, personaId))) return { ok: false, error: "No tienes permiso para hacer esto" };
+    const { resultado } = await asegurarContacto(personaId, user.email);
+    revalidatePath(`/contactos/${personaId}`);
+    return { ok: true, data: { resultado } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Un dato distinto en ImparComm y en Zoho: el empleado elige cuál vale. */
+export async function resolverDiferenciaZoho(personaId: string, campo: CampoZoho, lado: "app" | "zoho"): Promise<ActionResult> {
+  try {
+    const { db, user } = await getCrm();
+    if (!flags.zohoContactos) return { ok: false, error: "La conexión con Zoho está apagada" };
+    if (!CAMPOS_ZOHO.includes(campo) || (lado !== "app" && lado !== "zoho")) return { ok: false, error: "Valor no válido" };
+    // Solo quien lo tiene entre sus contactos (o un administrador), igual que al editarlo.
+    const { data: propia } = await db.from("relaciones").select("id").eq("persona_id", personaId).eq("empleado_id", user.id).limit(1);
+    if (!propia?.length && !user.isAdmin) return { ok: false, error: "No tienes permiso para hacer esto" };
+
+    if (lado === "app") {
+      await llevarAZoho(personaId, campo);
+    } else {
+      const valor = await valorEnZoho(personaId, campo);
+      if (!valor) return { ok: false, error: "En Zoho ese dato está vacío" };
+      const res = await db
+        .from("personas")
+        .update({ [campo]: campo === "email" ? valor.toLowerCase() : valor })
+        .eq("id", personaId)
+        .select("id");
+      if (res.error?.code === "23505") return { ok: false, error: "Ya existe otra persona con ese correo en ImparComm" };
+      exigirFilas(res, "Contacto");
+    }
+    revalidatePath(`/contactos/${personaId}`);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function enlazarExistentesZoho(): Promise<ActionResult<{ revisadas: number; enlazadas: number }>> {
+  try {
+    const { user } = await getCrm();
+    if (!user.isAdmin) return { ok: false, error: "No autorizado" };
+    if (!flags.zohoContactos) return { ok: false, error: "La conexión con Zoho está apagada" };
+    const data = await enlazarExistentes();
+    revalidatePath("/contactos", "layout");
+    return { ok: true, data };
   } catch (err) {
     return fail(err);
   }
@@ -676,6 +763,7 @@ export async function guardarPermiso(formData: FormData): Promise<ActionResult> 
       user_id: userId,
       es_admin: formData.get("es_admin") === "on",
       ve_bolsa: formData.get("ve_bolsa") === "on",
+      ve_inversion: formData.get("ve_inversion") === "on",
     });
     if (error) throw new Error(error.message);
     revalidatePath("/admin");

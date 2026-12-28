@@ -5,6 +5,7 @@
  *
  *   CALENDARIO_ENABLED=1   captura de reuniones (Graph, Calendars.Read)
  *   FIRMAS_ENABLED=1       cargo y teléfono desde la firma (Graph, Mail.Read)
+ *   ZOHO_CONTACTOS_ENABLED=1  ficha: «Crear en Zoho», diferencias e inversión
  *   ZOHO_SYNC_ENABLED=1    alta en Zoho CRM + Campaign al marcar Contactado
  *   RESUMEN_SEMANAL_ENABLED=1  email de los viernes a las 9:00 (Madrid)
  */
@@ -21,6 +22,9 @@ export const flags = {
   },
   get zoho() {
     return on("ZOHO_SYNC_ENABLED");
+  },
+  get zohoContactos() {
+    return on("ZOHO_CONTACTOS_ENABLED");
   },
   get resumenSemanal() {
     return on("RESUMEN_SEMANAL_ENABLED");

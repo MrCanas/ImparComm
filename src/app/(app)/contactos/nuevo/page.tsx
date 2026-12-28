@@ -1,4 +1,5 @@
 import { getCrm } from "@/lib/db/server";
+import { flags } from "@/lib/flags";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { listEtiquetas } from "@/modules/crm/data";
 import { AltaContactoForm } from "@/modules/crm/ui/AltaContactoForm";
@@ -16,7 +17,7 @@ export default async function NuevoContactoPage() {
         em="contacto"
         subtitle="Para alguien que conociste fuera del calendario: una comida, un evento… Si ya existe en Impar (mismo correo), se enlaza contigo."
       />
-      <AltaContactoForm etiquetas={etiquetas} />
+      <AltaContactoForm etiquetas={etiquetas} zoho={flags.zohoContactos} />
     </div>
   );
 }

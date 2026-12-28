@@ -8,7 +8,7 @@ import { altaManual, crearEtiqueta } from "@/modules/crm/actions";
 import type { Etiqueta, TipoEtiqueta } from "@/modules/crm/types";
 import { TagPicker } from "@/modules/crm/ui/TagPicker";
 
-export function AltaContactoForm({ etiquetas }: { etiquetas: Etiqueta[] }) {
+export function AltaContactoForm({ etiquetas, zoho }: { etiquetas: Etiqueta[]; zoho: boolean }) {
   const router = useRouter();
   const [catalogo, setCatalogo] = useState(etiquetas);
   const [elegidas, setElegidas] = useState<Etiqueta[]>([]);
@@ -24,7 +24,7 @@ export function AltaContactoForm({ etiquetas }: { etiquetas: Etiqueta[] }) {
         setError(res.error);
         return;
       }
-      router.push(`/contactos/${res.data!.personaId}`);
+      router.push(`/contactos/${res.data!.personaId}${res.data!.zohoFallo ? "?zoho=error" : ""}`);
     });
   }
 
@@ -85,6 +85,11 @@ export function AltaContactoForm({ etiquetas }: { etiquetas: Etiqueta[] }) {
         <label htmlFor="notas" className={label}>Notas (opcional)</label>
         <textarea id="notas" name="notas" rows={3} className={`${input} py-2`} placeholder="Dónde os conocisteis, de qué hablasteis…" />
       </div>
+      {zoho ? (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="zoho" className="h-4 w-4 accent-icam-900" /> Crear también en Zoho (necesita correo)
+        </label>
+      ) : null}
       {error ? <p className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" className={btn.secondary} onClick={() => router.back()}>

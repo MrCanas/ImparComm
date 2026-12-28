@@ -25,6 +25,11 @@ export function fmtFechaHora(value: string | null | undefined): string {
   });
 }
 
+/** «1.250.000 €», sin céntimos. */
+export function fmtEuros(n: number): string {
+  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n);
+}
+
 /** Fecha de hoy en Madrid como YYYY-MM-DD. */
 export function hoyMadrid(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());

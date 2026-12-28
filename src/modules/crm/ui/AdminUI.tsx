@@ -12,6 +12,7 @@ import {
   anularBono,
   cambiarPlazo,
   convertirEnGeneral,
+  enlazarExistentesZoho,
   enviarmeResumenPrueba,
   fusionarEtiquetas,
   guardarConfig,
@@ -367,13 +368,13 @@ export function BonosAdmin({
 
 // ─── Permisos ────────────────────────────────────────────────────────────────
 
-export function PermisosAdmin({ filas }: { filas: { user_id: string; nombre: string; es_admin: boolean; ve_bolsa: boolean }[] }) {
+export function PermisosAdmin({ filas }: { filas: { user_id: string; nombre: string; es_admin: boolean; ve_bolsa: boolean; ve_inversion: boolean }[] }) {
   const [run, pending, error] = useRun();
   return (
     <div className="space-y-4">
       <ErrorMsg error={error} />
       <form
-        className={`${card} grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end`}
+        className={`${card} grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end`}
         action={(fd) => run(() => guardarPermiso(fd))}
       >
         <div>
@@ -386,9 +387,12 @@ export function PermisosAdmin({ filas }: { filas: { user_id: string; nombre: str
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" name="ve_bolsa" className="h-4 w-4 accent-icam-900" /> Bolsa común
         </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" name="ve_inversion" className="h-4 w-4 accent-icam-900" /> Ve inversión
+        </label>
         <button type="submit" className={btn.primary} disabled={pending}>Guardar</button>
       </form>
-      <p className="text-xs text-text-muted">Los superadministradores de icam web dashboard son administradores aquí automáticamente.</p>
+      <p className="text-xs text-text-muted">Los superadministradores de icam web dashboard son administradores aquí automáticamente. Los administradores ven siempre la inversión.</p>
       {filas.length > 0 ? (
         <ul className={`${card} divide-y divide-ink/10`}>
           {filas.map((f) => (
@@ -396,6 +400,7 @@ export function PermisosAdmin({ filas }: { filas: { user_id: string; nombre: str
               <span className="min-w-0 flex-1 font-bold">{f.nombre}</span>
               {f.es_admin ? <Badge tone="navy">Admin</Badge> : null}
               {f.ve_bolsa ? <Badge tone="gold">Bolsa común</Badge> : null}
+              {f.ve_inversion ? <Badge tone="green">Ve inversión</Badge> : null}
               <button type="button" className={`${btn.ghost} min-h-9 px-3 text-xs`} disabled={pending} onClick={() => run(() => quitarPermiso(f.user_id))}>
                 Quitar
               </button>
@@ -425,7 +430,7 @@ export function IntegracionesAdmin({
   ultimoEnvio,
   dominios,
 }: {
-  flags: { calendario: boolean; firmas: boolean; zoho: boolean; resumen: boolean };
+  flags: { calendario: boolean; firmas: boolean; zoho: boolean; zohoContactos: boolean; resumen: boolean };
   graphRoles: string[] | null;
   graphError: string | null;
   zohoFaltan: string[];
@@ -462,6 +467,13 @@ export function IntegracionesAdmin({
       activo: flags.resumen,
       listo: !!graphRoles?.includes("Mail.Send") && emailFrom,
       nota: emailFrom ? (ultimoEnvio ? `Último envío: ${fmtFecha(ultimoEnvio)}` : "Aún no se ha enviado") : "Falta EMAIL_FROM",
+    },
+    {
+      nombre: "Zoho CRM en la ficha (crear, comparar e inversión)",
+      variable: "ZOHO_CONTACTOS_ENABLED",
+      activo: flags.zohoContactos,
+      listo: zohoFaltan.length === 0,
+      nota: zohoFaltan.length === 0 ? "Credenciales configuradas" : `Faltan: ${zohoFaltan.join(", ")}`,
     },
     {
       nombre: "Zoho CRM (al marcar Contactado)",
@@ -573,6 +585,30 @@ export function IntegracionesAdmin({
           que aún no se ha pasado a Zoho. Al guardar se borran con sus notas, etiquetas e invitaciones a hitos. No se puede deshacer.
         </p>
       </Modal>
+
+      {flags.zohoContactos ? (
+        <section className={`${card} p-4`}>
+          <SectionTitle>Contactos que ya están en Zoho</SectionTitle>
+          <p className="mb-3 text-sm text-text-muted">
+            Busca en Zoho los contactos de ImparComm por su correo y enlaza los que coinciden. No crea ni cambia nada en Zoho.
+          </p>
+          <button
+            type="button"
+            className={btn.secondary}
+            disabled={pending}
+            onClick={() =>
+              run(async () => {
+                setMsg("");
+                const r = await enlazarExistentesZoho();
+                if (r.ok) setMsg(`${r.data!.enlazadas} contactos enlazados de ${r.data!.revisadas} sin enlazar.`);
+                return r;
+              })
+            }
+          >
+            Enlazar los que ya existen
+          </button>
+        </section>
+      ) : null}
 
       <section className={`${card} p-4`}>
         <SectionTitle>Pruebas</SectionTitle>
