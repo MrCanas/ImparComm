@@ -25,7 +25,8 @@ import {
   useRegistrarPendientes,
 } from "@/modules/crm/ui/Clasificacion";
 import { Avatar } from "@/modules/crm/ui/ContactList";
-import { hrefReunion, NotasFeed } from "@/modules/crm/ui/NotasFeed";
+import { hrefReunion } from "@/modules/crm/enlaces";
+import { NotasFeed } from "@/modules/crm/ui/NotasFeed";
 
 export interface RangoCliente {
   vista: Vista;
@@ -490,7 +491,7 @@ function ReunionPanel({
   const c = useClasificacion();
   const pendientes = d.asistentes
     .filter((a) => a.relacion?.estado === "nueva")
-    .map((a) => ({ relacionId: a.relacion!.id, personaId: a.persona.id }));
+    .map((a) => ({ relacionId: a.relacion!.id, personaId: a.persona.id, reunionId: d.id }));
   useRegistrarPendientes(pendientes);
   const grande = d.n_externos > umbral;
   const enlace = d.url_online?.startsWith("https://") ? d.url_online : null;
@@ -616,7 +617,7 @@ function AsistenteItem({
   const c = useClasificacion();
   const [abierto, setAbierto] = useState(abiertoInicial);
   const p = a.persona;
-  const pendiente = a.relacion?.estado === "nueva" ? { relacionId: a.relacion.id, personaId: p.id } : null;
+  const pendiente = a.relacion?.estado === "nueva" ? { relacionId: a.relacion.id, personaId: p.id, reunionId } : null;
   const activo = pendiente && c.activoId === pendiente.relacionId;
 
   return (
@@ -684,7 +685,7 @@ function AsistenteItem({
 
 function BandejaPanel({ bandeja, cerrar }: { bandeja: { grupos: GrupoPendiente[]; total: number }; cerrar: string }) {
   const c = useClasificacion();
-  const pendientes = bandeja.grupos.flatMap((g) => g.relaciones.map((r) => ({ relacionId: r.id, personaId: r.persona.id })));
+  const pendientes = bandeja.grupos.flatMap((g) => g.relaciones.map((r) => ({ relacionId: r.id, personaId: r.persona.id, reunionId: g.reunion?.id ?? null })));
   useRegistrarPendientes(pendientes);
   const mostrados = pendientes.length;
 
@@ -757,7 +758,7 @@ function BandejaPanel({ bandeja, cerrar }: { bandeja: { grupos: GrupoPendiente[]
                             </p>
                           </div>
                         </div>
-                        <ClasificarControles pendiente={{ relacionId: r.id, personaId: r.persona.id }} />
+                        <ClasificarControles pendiente={{ relacionId: r.id, personaId: r.persona.id, reunionId: g.reunion?.id ?? null }} />
                       </li>
                     );
                   })}

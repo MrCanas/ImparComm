@@ -9,13 +9,8 @@ import { btn, input } from "@/components/ui/styles";
 import { horaCorta } from "@/lib/agenda";
 import { fmtFecha, fmtFechaHora } from "@/lib/format";
 import { borrarNota, crearNota, editarNota } from "@/modules/crm/actions";
+import { hrefReunion } from "@/modules/crm/enlaces";
 import type { Nota } from "@/modules/crm/types";
-
-/** Enlace a una reunión dentro de la Agenda (semana de esa fecha, panel abierto). */
-export function hrefReunion(reunion: { id: string; fecha: string }): string {
-  const fecha = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date(reunion.fecha));
-  return `/agenda?vista=semana&fecha=${fecha}&reunion=${reunion.id}`;
-}
 
 /**
  * Histórico de notas con campo para añadir. Las notas son del equipo: las ve

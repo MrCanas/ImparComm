@@ -20,7 +20,8 @@ import {
 import type { ReunionDePersona } from "@/modules/crm/types";
 import { Avatar } from "@/modules/crm/ui/ContactList";
 import { ContactoAcciones, EditarPersona, TagsEditor } from "@/modules/crm/ui/ContactoDetalle";
-import { hrefReunion, NotasFeed } from "@/modules/crm/ui/NotasFeed";
+import { hrefReunion } from "@/modules/crm/enlaces";
+import { NotasFeed } from "@/modules/crm/ui/NotasFeed";
 
 const ACCION_HITO = { incluir: "Invitado a", contactar: "Contactado en", volver_pte: "Vuelve a pendiente en", quitar: "Quitado de" } as const;
 
@@ -169,7 +170,7 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
           ) : null}
 
           <section className={`${card} p-4`}>
-            <SectionTitle>Historial de reuniones e hitos</SectionTitle>
+            <SectionTitle>Reuniones con {p.nombre.split(" ")[0]} e hitos ({reuniones.length} {reuniones.length === 1 ? "reunión" : "reuniones"})</SectionTitle>
             {historial.length === 0 ? (
               <p className="text-sm text-text-muted">Sin reuniones ni hitos todavía. Las reuniones llegan del calendario de Outlook.</p>
             ) : (
