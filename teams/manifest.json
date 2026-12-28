@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
   "manifestVersion": "1.17",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "id": "31a6c5a2-8a13-4813-b95b-2515de7d9244",
   "developer": {
     "name": "Impar Capital",
@@ -14,8 +14,8 @@
     "full": "ImparComm · CRM relacional"
   },
   "description": {
-    "short": "Tus contactos externos y el ritual semanal",
-    "full": "Cada empleado ve las personas externas con las que se ha reunido, las clasifica en un ritual semanal y las invita a los hitos de Impar."
+    "short": "Tu agenda, tus contactos externos y sus notas",
+    "full": "Cada empleado ve las personas externas con las que se ha reunido, las clasifica desde su agenda, toma notas y las invita a los hitos de Impar."
   },
   "icons": {
     "color": "color.png",
@@ -24,10 +24,10 @@
   "accentColor": "#1E2A56",
   "staticTabs": [
     {
-      "entityId": "ritual",
-      "name": "Ritual",
-      "contentUrl": "https://impar-comm.vercel.app/ritual",
-      "websiteUrl": "https://impar-comm.vercel.app/ritual",
+      "entityId": "agenda",
+      "name": "Agenda",
+      "contentUrl": "https://impar-comm.vercel.app/agenda",
+      "websiteUrl": "https://impar-comm.vercel.app/agenda",
       "scopes": ["personal"]
     },
     {

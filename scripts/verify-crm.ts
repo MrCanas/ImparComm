@@ -63,6 +63,9 @@ async function limpiar() {
   await c.from("etiquetas").delete().like("nombre", "[verify]%");
   await c.from("empresas").delete().like("nombre", "[verify]%");
   await c.from("empresas").delete().eq("dominio", DOMINIO);
+  // Las notas solo de reunión impiden borrar la reunión (se borran antes).
+  const { data: reus } = await c.from("reuniones").select("id").like("ical_uid", "verify-%");
+  if (reus?.length) await c.from("notas").delete().in("reunion_id", reus.map((r) => r.id));
   await c.from("reuniones").delete().like("ical_uid", "verify-%");
 }
 
@@ -199,6 +202,63 @@ async function main() {
   await B.db.from("hito_persona")
     .update({ estado: "contactado", canal: "Email" })
     .eq("hito_id", hito!.id).eq("persona_id", p1);
+
+  // 9. Agenda y notas (010)
+  const svc = admin.schema("crm");
+  const DIA = "2001-01-01"; // fuera de cualquier calendario real: la limpieza de ausentes no toca nada más
+  const reunion = (ical: string, externos: { email: string; nombre: string }[], internos: { email: string; nombre: string }[]) => ({
+    ical_uid: ical, inicio: `${DIA}T10:00:00Z`, fin: `${DIA}T11:00:00Z`, todo_el_dia: false, asunto: `[verify] ${ical}`,
+    ubicacion: "Sala", url_online: null, organizador: internos[0] ?? null, organizador_es_empleado: true, internos, externos,
+  });
+  const { error: eRegA } = await svc.rpc("registrar_reunion", { p_empleado: A.id, p_reunion: reunion("verify-interna", [], [{ email: emailA, nombre: "A" }]) });
+  ok(!eRegA, `Se registra una reunión solo interna (${eRegA?.message ?? "ok"})`);
+  const { data: nuevasB, error: eRegB } = await svc.rpc("registrar_reunion", {
+    p_empleado: B.id,
+    p_reunion: reunion("verify-externa", [{ email: `tres@${DOMINIO}`, nombre: "Prueba Tres" }], [{ email: emailB, nombre: "B" }]),
+  });
+  ok(!eRegB && nuevasB === 1, `Reunión con externo crea la relación «por clasificar» (${eRegB?.message ?? nuevasB})`);
+  const rango = { p_desde: `${DIA}T00:00:00Z`, p_hasta: `${DIA}T23:59:59Z` };
+  const { data: agA, error: eAgA } = await A.db.rpc("agenda", rango);
+  const { data: agB } = await B.db.rpc("agenda", rango);
+  type Ag = { asunto: string; externos: { estado: string }[]; fin: string | null }[];
+  ok(!eAgA && (agA as Ag).some((r) => r.asunto === "[verify] verify-interna") && (agA as Ag).every((r) => r.asunto !== "[verify] verify-externa"),
+    `La agenda de A trae su reunión interna y no la de B (${eAgA?.message ?? "ok"})`);
+  const extB = (agB as Ag).find((r) => r.asunto === "[verify] verify-externa");
+  ok(!!extB && extB.externos[0]?.estado === "nueva" && !!extB.fin, "La agenda de B trae su reunión, con fin y el externo por clasificar");
+  const { data: verInterna } = await B.db.from("reuniones").select("id").eq("ical_uid", "verify-interna");
+  ok(verInterna?.length === 0, "B no ve las reuniones internas de A");
+
+  const { data: tres } = await svc.from("personas").select("id").eq("email", `tres@${DOMINIO}`).single();
+  const { data: reuExt } = await svc.from("reuniones").select("id").eq("ical_uid", "verify-externa").single();
+  const { data: relTres } = await B.db.from("relaciones").select("id").eq("persona_id", tres!.id).single();
+  const { error: eSinEtiq } = await B.db.from("relaciones").update({ estado: "clasificada" }).eq("id", relTres!.id);
+  ok(!!eSinEtiq && /etiqueta/.test(eSinEtiq.message), "No se puede clasificar sin etiqueta");
+
+  const { data: migrada } = await B.db.from("notas").select("texto, autor_id").eq("persona_id", p1);
+  ok(migrada?.some((n) => n.texto === "nota privada" && n.autor_id === B.id), "Las notas del alta manual van al histórico con su autor");
+  const { error: eNR } = await B.db.from("notas").insert({ reunion_id: reuExt!.id, texto: "Acuerdos de la reunión" });
+  ok(!eNR, `B anota su reunión (${eNR?.message ?? "ok"})`);
+  const { error: eNP } = await B.db.from("notas").insert({ persona_id: tres!.id, reunion_id: reuExt!.id, texto: "Interesado en el fondo" });
+  ok(!eNP, `B anota a un asistente en la reunión (${eNP?.message ?? "ok"})`);
+  const { error: eForjaAutor } = await B.db.from("notas").insert({ persona_id: p1, texto: "x", autor_id: A.id });
+  ok(!!eForjaAutor, "No se puede escribir una nota en nombre de otro");
+  const { error: eNotaAjena } = await B.db.from("notas").insert({ persona_id: p2, texto: "x" });
+  ok(!!eNotaAjena, "B no puede anotar a una persona que no conoce");
+  const { data: notaA } = await A.db.from("notas").insert({ persona_id: p1, texto: "Nota de A sobre Uno" }).select("id").single();
+  await A.db.from("notas").insert({ persona_id: p2, texto: "Nota de A sobre Dos" });
+  const { data: vistasB } = await B.db.from("notas").select("texto").in("persona_id", [p1, p2]);
+  ok(vistasB?.some((n) => n.texto === "Nota de A sobre Uno") && !vistasB.some((n) => n.texto === "Nota de A sobre Dos"),
+    "Las notas se comparten con quien conoce a la persona, y solo con ellos");
+  const { data: editB } = await B.db.from("notas").update({ texto: "cambiada" }).eq("id", notaA!.id).select("id");
+  const { data: borrB } = await B.db.from("notas").delete().eq("id", notaA!.id).select("id");
+  ok(editB?.length === 0 && borrB?.length === 0, "Solo el autor edita o borra su nota");
+
+  const { data: borradas, error: eAus } = await svc.rpc("borrar_reuniones_ausentes", {
+    p_desde: `${DIA}T00:00:00Z`, p_hasta: `${DIA}T23:59:59Z`, p_vistas: [],
+  });
+  const { data: tras } = await svc.from("reuniones").select("ical_uid, cancelada").like("ical_uid", "verify-%");
+  ok(!eAus && Number(borradas) === 1 && tras?.length === 1 && tras[0].ical_uid === "verify-externa" && tras[0].cancelada,
+    `Ausente sin notas se borra; con notas queda cancelada (${eAus?.message ?? JSON.stringify(tras)})`);
 
   // 7. Resumen admin y bloqueo a no admin
   const { data: resumen, error: er } = await A.db.rpc("resumen_empleados");

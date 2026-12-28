@@ -14,7 +14,7 @@ type Filtro = "activos" | "nueva" | "clasificada" | "archivada" | "vencidos";
 
 const FILTROS: { key: Filtro; label: string }[] = [
   { key: "activos", label: "Activos" },
-  { key: "nueva", label: "Nuevos" },
+  { key: "nueva", label: "Por clasificar" },
   { key: "clasificada", label: "Clasificados" },
   { key: "vencidos", label: "Vencidos" },
   { key: "archivada", label: "Archivados" },

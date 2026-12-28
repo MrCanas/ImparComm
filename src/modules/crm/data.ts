@@ -1,7 +1,21 @@
 import type { CrmClient } from "@/lib/db/server";
 import { hoyMadrid } from "@/lib/format";
 import type { TotalesActividad } from "@/modules/crm/gamificacion";
-import type { Etiqueta, Hito, HitoPersona, Persona, Relacion } from "@/modules/crm/types";
+import type {
+  AsistenteReunion,
+  Contacto,
+  Etiqueta,
+  EstadoRelacion,
+  GrupoPendiente,
+  Hito,
+  HitoPersona,
+  Nota,
+  Persona,
+  Relacion,
+  ReunionAgenda,
+  ReunionDePersona,
+  ReunionDetalle,
+} from "@/modules/crm/types";
 
 /** Columnas de persona con empresa y etiquetas visibles (RLS filtra las personales ajenas). */
 export const PERSONA_SELECT =
@@ -199,19 +213,6 @@ export async function listHitosDePersona(db: CrmClient, personaId: string) {
   }));
 }
 
-export async function listReunionesDePersona(db: CrmClient, personaId: string) {
-  const rows = check(
-    await db
-      .from("asistentes")
-      .select("reunion:reuniones!inner(id, fecha, asunto, n_externos)")
-      .eq("persona_id", personaId),
-    "reuniones",
-  ) as Row[];
-  return rows
-    .map((r) => one<{ id: string; fecha: string; asunto: string | null; n_externos: number }>(r.reunion)!)
-    .sort((a, b) => b.fecha.localeCompare(a.fecha));
-}
-
 /** id → nombre de empleados (para «Contactado por X»). */
 export async function nombresEmpleados(db: CrmClient, ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter(Boolean))];
@@ -219,57 +220,6 @@ export async function nombresEmpleados(db: CrmClient, ids: string[]): Promise<Ma
   const { data, error } = await db.rpc("empleados_display", { p_ids: unique });
   if (error) throw new Error(`empleados_display: ${error.message}`);
   return new Map(((data ?? []) as { id: string; nombre: string }[]).map((e) => [e.id, e.nombre]));
-}
-
-export interface EventoGrande {
-  reunionId: string;
-  asunto: string | null;
-  fecha: string;
-  nExternos: number;
-  relacionIds: string[];
-}
-
-/**
- * Reuniones con más externos que `evento_umbral_externos` (15 por defecto) que
- * tienen al menos dos contactos nuevos del empleado: en el ritual se agrupan en
- * una tarjeta «Evento». Cada persona va al evento grande más reciente.
- */
-export async function eventosGrandes(db: CrmClient, nuevas: Relacion[]): Promise<EventoGrande[]> {
-  if (nuevas.length === 0) return [];
-  const { data: cfg } = await db.from("config").select("valor").eq("clave", "evento_umbral_externos").maybeSingle();
-  const umbral = Number(cfg?.valor ?? 15) || 15;
-  const porPersona = new Map(nuevas.map((r) => [r.persona.id, r.id]));
-
-  const rows = check(
-    await db
-      .from("asistentes")
-      .select("persona_id, reunion:reuniones!inner(id, asunto, fecha, n_externos)")
-      .in("persona_id", [...porPersona.keys()])
-      .gt("reunion.n_externos", umbral),
-    "eventos",
-  ) as Row[];
-
-  const elegido = new Map<string, { id: string; asunto: string | null; fecha: string; n_externos: number }>();
-  for (const r of rows) {
-    const reunion = one<{ id: string; asunto: string | null; fecha: string; n_externos: number }>(r.reunion);
-    if (!reunion) continue;
-    const actual = elegido.get(r.persona_id as string);
-    if (!actual || reunion.fecha > actual.fecha) elegido.set(r.persona_id as string, reunion);
-  }
-
-  const grupos = new Map<string, EventoGrande>();
-  for (const [personaId, reunion] of elegido) {
-    const g = grupos.get(reunion.id) ?? {
-      reunionId: reunion.id,
-      asunto: reunion.asunto,
-      fecha: reunion.fecha,
-      nExternos: reunion.n_externos,
-      relacionIds: [],
-    };
-    g.relacionIds.push(porPersona.get(personaId)!);
-    grupos.set(reunion.id, g);
-  }
-  return [...grupos.values()].filter((g) => g.relacionIds.length >= 2).sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
 // ─── Gamificación y analíticas (migración 006) ──────────────────────────────
@@ -366,4 +316,205 @@ export async function listEventosDePersona(db: CrmClient, personaId: string) {
     empleado_id: (r.empleado_id as string | null) ?? null,
     hito: one<{ id: string; nombre: string }>(r.hito)!,
   }));
+}
+
+// ─── Agenda y notas (migración 010) ─────────────────────────────────────────
+
+const REUNION_COLS = "id, fecha, fin, todo_el_dia, asunto, ubicacion, url_online, organizador, internos, cancelada, n_externos";
+const NOTA_SELECT = "id, persona_id, reunion_id, autor_id, texto, created_at, updated_at, reunion:reuniones(id, asunto, fecha)";
+
+/** Las reuniones del calendario del empleado en un rango (RPC con RLS). */
+export async function getAgenda(db: CrmClient, desde: Date, hasta: Date): Promise<ReunionAgenda[]> {
+  const data = await rpc<ReunionAgenda[]>(db, "agenda", { p_desde: desde.toISOString(), p_hasta: hasta.toISOString() });
+  return (data ?? []).map((r) => ({ ...r, n_notas: Number(r.n_notas), internos: r.internos ?? [], externos: r.externos ?? [] }));
+}
+
+async function mapNotas(db: CrmClient, rows: Row[]): Promise<Nota[]> {
+  const nombres = await nombresEmpleados(db, rows.map((r) => r.autor_id as string));
+  return rows.map((r) => ({
+    id: r.id as string,
+    persona_id: (r.persona_id as string | null) ?? null,
+    reunion_id: (r.reunion_id as string | null) ?? null,
+    autor_id: (r.autor_id as string | null) ?? null,
+    autor_nombre: nombres.get(r.autor_id as string) ?? "Alguien del equipo",
+    texto: r.texto as string,
+    created_at: r.created_at as string,
+    updated_at: r.updated_at as string,
+    reunion: one<{ id: string; asunto: string | null; fecha: string }>(r.reunion),
+  }));
+}
+
+/** Histórico de notas de una persona (todas las que ve el empleado, de cualquier autor). */
+export async function listNotasDePersona(db: CrmClient, personaId: string): Promise<Nota[]> {
+  const rows = check(
+    await db.from("notas").select(NOTA_SELECT).eq("persona_id", personaId).order("created_at", { ascending: false }),
+    "notas",
+  ) as Row[];
+  return mapNotas(db, rows);
+}
+
+/** Una reunión con sus notas, sus asistentes externos y el histórico de notas de cada uno. */
+export async function getReunionDetalle(db: CrmClient, userId: string, reunionId: string): Promise<ReunionDetalle | null> {
+  const reunion = check(
+    await db.from("reuniones").select(REUNION_COLS).eq("id", reunionId).maybeSingle(),
+    "reunión",
+  ) as Row | null;
+  if (!reunion) return null;
+
+  const asistentes = check(
+    await db.from("asistentes").select(`persona:personas!inner(${PERSONA_SELECT})`).eq("reunion_id", reunionId),
+    "asistentes",
+  ) as Row[];
+  const personas = asistentes.map((a) => mapPersona(one<Row>(a.persona)!)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const ids = personas.map((p) => p.id);
+
+  const [relaciones, notasRows] = await Promise.all([
+    ids.length
+      ? (check(
+          await db.from("relaciones").select("id, persona_id, estado").eq("empleado_id", userId).in("persona_id", ids),
+          "relaciones",
+        ) as Row[])
+      : [],
+    check(
+      await db
+        .from("notas")
+        .select(NOTA_SELECT)
+        .or(ids.length ? `reunion_id.eq.${reunionId},persona_id.in.(${ids.join(",")})` : `reunion_id.eq.${reunionId}`)
+        .order("created_at", { ascending: false }),
+      "notas",
+    ) as Row[],
+  ]);
+  const notas = await mapNotas(db, notasRows);
+  const relPorPersona = new Map(relaciones.map((r) => [r.persona_id as string, { id: r.id as string, estado: r.estado as EstadoRelacion }]));
+
+  const lista: AsistenteReunion[] = personas.map((p) => ({
+    persona: p,
+    relacion: relPorPersona.get(p.id) ?? null,
+    notas: notas.filter((n) => n.persona_id === p.id),
+  }));
+
+  return {
+    id: reunion.id as string,
+    fecha: reunion.fecha as string,
+    fin: (reunion.fin as string | null) ?? null,
+    todo_el_dia: Boolean(reunion.todo_el_dia),
+    asunto: (reunion.asunto as string | null) ?? null,
+    ubicacion: (reunion.ubicacion as string | null) ?? null,
+    url_online: (reunion.url_online as string | null) ?? null,
+    organizador: (reunion.organizador as Contacto | null) ?? null,
+    internos: (reunion.internos as Contacto[] | null) ?? [],
+    cancelada: Boolean(reunion.cancelada),
+    n_externos: Number(reunion.n_externos ?? 0),
+    notas: notas.filter((n) => n.persona_id === null && n.reunion_id === reunionId),
+    asistentes: lista,
+  };
+}
+
+/** Reuniones con una persona, con los demás asistentes y las notas de cada reunión. */
+export async function listReunionesDePersona(db: CrmClient, personaId: string): Promise<ReunionDePersona[]> {
+  const rows = check(
+    await db
+      .from("asistentes")
+      .select(`reunion:reuniones!inner(${REUNION_COLS}, asistentes(persona:personas(id, nombre)))`)
+      .eq("persona_id", personaId),
+    "reuniones",
+  ) as Row[];
+  const reuniones = rows.map((r) => one<Row>(r.reunion)!).filter(Boolean);
+  const ids = reuniones.map((r) => r.id as string);
+  const notas = ids.length
+    ? await mapNotas(
+        db,
+        check(
+          await db.from("notas").select(NOTA_SELECT).in("reunion_id", ids).is("persona_id", null).order("created_at"),
+          "notas de reunión",
+        ) as Row[],
+      )
+    : [];
+
+  return reuniones
+    .map((r) => ({
+      id: r.id as string,
+      fecha: r.fecha as string,
+      fin: (r.fin as string | null) ?? null,
+      todo_el_dia: Boolean(r.todo_el_dia),
+      asunto: (r.asunto as string | null) ?? null,
+      ubicacion: (r.ubicacion as string | null) ?? null,
+      url_online: (r.url_online as string | null) ?? null,
+      organizador: (r.organizador as Contacto | null) ?? null,
+      internos: (r.internos as Contacto[] | null) ?? [],
+      cancelada: Boolean(r.cancelada),
+      otros: ((r.asistentes as Row[] | null) ?? [])
+        .map((a) => one<{ id: string; nombre: string }>(a.persona))
+        .filter((p): p is { id: string; nombre: string } => p !== null && p.id !== personaId)
+        .sort((a, b) => a.nombre.localeCompare(b.nombre)),
+      notas: notas.filter((n) => n.reunion_id === r.id),
+    }))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+/** Umbral de externos a partir del cual una reunión es un evento multitudinario. */
+export async function umbralEvento(db: CrmClient): Promise<number> {
+  const { data } = await db.from("config").select("valor").eq("clave", "evento_umbral_externos").maybeSingle();
+  return Number(data?.valor ?? 15) || 15;
+}
+
+/** Cuántos pendientes muestra la bandeja de una vez (los más recientes). */
+const BANDEJA_MAX = 300;
+
+/**
+ * Bandeja «Por clasificar»: las relaciones nuevas del empleado agrupadas por su
+ * reunión más reciente (las altas manuales y de la bolsa, sin reunión, al final).
+ */
+export async function bandejaPorClasificar(db: CrmClient, userId: string): Promise<{ grupos: GrupoPendiente[]; total: number }> {
+  const rows = await todas<Row>(
+    (desde, hasta) =>
+      db
+        .from("relaciones")
+        .select(RELACION_SELECT)
+        .eq("empleado_id", userId)
+        .eq("estado", "nueva")
+        .order("ultima_reunion", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(desde, hasta),
+    "pendientes",
+  );
+  const total = rows.length;
+  const nuevas = rows.slice(0, BANDEJA_MAX).map(mapRelacion);
+  if (nuevas.length === 0) return { grupos: [], total };
+
+  type R = { id: string; asunto: string | null; fecha: string; n_externos: number };
+  const ultima = new Map<string, R>();
+  const ids = nuevas.map((r) => r.persona.id);
+  for (let i = 0; i < ids.length; i += 150) {
+    const lote = check(
+      await db
+        .from("asistentes")
+        .select("persona_id, reunion:reuniones!inner(id, asunto, fecha, n_externos)")
+        .in("persona_id", ids.slice(i, i + 150)),
+      "reuniones de pendientes",
+    ) as Row[];
+    for (const r of lote) {
+      const reunion = one<R>(r.reunion);
+      if (!reunion) continue;
+      const actual = ultima.get(r.persona_id as string);
+      if (!actual || reunion.fecha > actual.fecha) ultima.set(r.persona_id as string, reunion);
+    }
+  }
+
+  const umbral = await umbralEvento(db);
+  const grupos = new Map<string, GrupoPendiente>();
+  for (const rel of nuevas) {
+    const reunion = ultima.get(rel.persona.id) ?? null;
+    const clave = reunion?.id ?? "sin-reunion";
+    const g = grupos.get(clave) ?? { reunion, relaciones: [], grande: (reunion?.n_externos ?? 0) > umbral };
+    g.relaciones.push(rel);
+    grupos.set(clave, g);
+  }
+  const lista = [...grupos.values()].sort((a, b) => {
+    if (!a.reunion) return 1;
+    if (!b.reunion) return -1;
+    return b.reunion.fecha.localeCompare(a.reunion.fecha);
+  });
+  return { grupos: lista, total };
 }

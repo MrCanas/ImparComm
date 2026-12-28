@@ -106,7 +106,7 @@ export function Analiticas({
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi i={0} titulo="Contactados" valor={suma("contactados")} sub={`en hitos · ${rango} días`} icon="check" />
-            <Kpi i={1} titulo="Clasificados" valor={suma("clasificados")} sub={`en el ritual · ${rango} días`} icon="cards" />
+            <Kpi i={1} titulo="Clasificados" valor={suma("clasificados")} sub={`por clasificar → clasificados · ${rango} días`} icon="cards" />
             <Kpi i={2} titulo="Invitados" valor={suma("incluidos")} sub={`a hitos · ${rango} días`} icon="mail" />
             <Kpi i={3} titulo="Récord diario" valor={stats.totales.max_contactos_dia} sub="contactos en un día" icon="fire" />
           </div>
@@ -118,7 +118,7 @@ export function Analiticas({
               xKey="dia"
               series={[
                 { key: "contactados", label: "Contactados en hitos" },
-                { key: "clasificados", label: "Clasificados en el ritual" },
+                { key: "clasificados", label: "Clasificados" },
               ]}
               height={240}
             />

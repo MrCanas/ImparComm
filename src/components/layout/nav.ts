@@ -13,7 +13,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Inicio", icon: "home" },
   { href: "/contactos", label: "Contactos", icon: "users" },
-  { href: "/ritual", label: "Ritual", icon: "cards" },
+  { href: "/agenda", label: "Agenda", icon: "calendar" },
   { href: "/hitos", label: "Hitos", icon: "flag" },
   { href: "/analiticas", label: "Analíticas", icon: "chart", mobileInMore: true },
   { href: "/eventos", label: "Eventos", icon: "calendar", requires: "admin", mobileInMore: true },

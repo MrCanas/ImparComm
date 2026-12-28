@@ -67,7 +67,7 @@ export function AppHeader({ user, pendientes, racha }: { user: ShellUser; pendie
               }`}
             >
               {item.label}
-              {item.href === "/ritual" && pendientes > 0 ? (
+              {item.href === "/agenda" && pendientes > 0 ? (
                 <span className="rounded-full bg-icam-gold px-1.5 text-[11px] font-semibold text-white">
                   {pendientes}
                 </span>

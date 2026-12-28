@@ -21,8 +21,15 @@ export function Badge({ tone = "navy", children }: { tone?: BadgeTone; children:
   );
 }
 
+/** Las tres categorías de un contacto, con el mismo nombre en toda la app. */
 export const ESTADO_RELACION: Record<string, { label: string; tone: BadgeTone }> = {
-  nueva: { label: "Nueva", tone: "gold" },
-  clasificada: { label: "Clasificada", tone: "navy" },
-  archivada: { label: "Archivada", tone: "muted" },
+  nueva: { label: "Por clasificar", tone: "gold" },
+  clasificada: { label: "Clasificado", tone: "navy" },
+  archivada: { label: "Archivado", tone: "muted" },
 };
+
+export function EstadoChip({ estado }: { estado: string | null | undefined }) {
+  if (!estado) return null;
+  const e = ESTADO_RELACION[estado];
+  return e ? <Badge tone={e.tone}>{e.label}</Badge> : null;
+}

@@ -60,7 +60,7 @@ ${
       }`
     : ""
 }
-<a href="${esc(d.url)}" style="display:inline-block;background:#1E2A56;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">${d.pendientes > 0 ? "Empezar el ritual" : "Abrir ImparComm"}</a>
+<a href="${esc(d.url)}" style="display:inline-block;background:#1E2A56;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:600">${d.pendientes > 0 ? "Clasificar ahora" : "Abrir ImparComm"}</a>
 </td></tr>
 <tr><td style="padding:12px 24px;background:#F5F5F5;color:#6E6E6E;font-size:12px">Impar Capital · Uso interno y confidencial.</td></tr>
 </table></td></tr></table></body></html>`;
@@ -92,7 +92,7 @@ export async function datosResumen(empleado: Empleado, hoy = new Date()): Promis
       dias: Math.round((base - new Date(`${r.proximo_recordatorio as string}T12:00:00Z`).getTime()) / 86_400_000),
     };
   });
-  return { nombre: empleado.nombre.split(" ")[0]!, pendientes: count ?? 0, vencidos, url: `${appUrl()}/ritual` };
+  return { nombre: empleado.nombre.split(" ")[0]!, pendientes: count ?? 0, vencidos, url: `${appUrl()}/agenda?porClasificar=1` };
 }
 
 /** Envía el resumen a todos los empleados con algo pendiente, una vez por semana. */

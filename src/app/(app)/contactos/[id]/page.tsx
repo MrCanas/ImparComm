@@ -2,21 +2,31 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Reveal } from "@/components/fx/Reveal";
-import { Badge, ESTADO_RELACION } from "@/components/ui/Badge";
-import { Icon } from "@/components/ui/Icon";
+import { Badge, EstadoChip } from "@/components/ui/Badge";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { card } from "@/components/ui/styles";
+import { horaCorta } from "@/lib/agenda";
 import { getCrm } from "@/lib/db/server";
-import { fmtFecha, fmtFechaCorta } from "@/lib/format";
+import { fmtFecha } from "@/lib/format";
 import {
   getMiRelacion,
   listEtiquetas,
   listEventosDePersona,
   listHitosDePersona,
+  listNotasDePersona,
   listReunionesDePersona,
 } from "@/modules/crm/data";
+import type { ReunionDePersona } from "@/modules/crm/types";
 import { Avatar } from "@/modules/crm/ui/ContactList";
-import { ContactoAcciones, EditarPersona, NotasEditor, TagsEditor } from "@/modules/crm/ui/ContactoDetalle";
+import { ContactoAcciones, EditarPersona, TagsEditor } from "@/modules/crm/ui/ContactoDetalle";
+import { hrefReunion, NotasFeed } from "@/modules/crm/ui/NotasFeed";
+
+const ACCION_HITO = { incluir: "Invitado a", contactar: "Contactado en", volver_pte: "Vuelve a pendiente en", quitar: "Quitado de" } as const;
+
+type ItemHistorial =
+  | { tipo: "reunion"; fecha: string; reunion: ReunionDePersona }
+  | { tipo: "hito"; fecha: string; id: number; texto: string; hito: { id: string; nombre: string }; canal: string | null; accion: keyof typeof ACCION_HITO };
 
 export default async function ContactoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,14 +34,28 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
   const relacion = await getMiRelacion(db, user.id, id);
   if (!relacion) notFound();
 
-  const [etiquetas, hitos, reuniones, eventos] = await Promise.all([
+  const [etiquetas, hitos, reuniones, eventos, notas] = await Promise.all([
     listEtiquetas(db),
     listHitosDePersona(db, id),
     listReunionesDePersona(db, id),
     listEventosDePersona(db, id),
+    listNotasDePersona(db, id),
   ]);
   const p = relacion.persona;
-  const estado = ESTADO_RELACION[relacion.estado];
+
+  // Historial: reuniones y movimientos en hitos, del más reciente al más antiguo.
+  const historial: ItemHistorial[] = [
+    ...reuniones.map((r) => ({ tipo: "reunion" as const, fecha: r.fecha, reunion: r })),
+    ...eventos.map((e) => ({
+      tipo: "hito" as const,
+      fecha: e.created_at,
+      id: e.id,
+      texto: ACCION_HITO[e.accion],
+      hito: e.hito,
+      canal: e.canal,
+      accion: e.accion,
+    })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
 
   return (
     <div className="space-y-4">
@@ -45,7 +69,7 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">{p.nombre}</h1>
-              <Badge tone={estado.tone}>{estado.label}</Badge>
+              <EstadoChip estado={relacion.estado} />
               {p.zoho_id ? <Badge tone="green">En Zoho</Badge> : null}
             </div>
             <p className="text-sm text-text-muted">
@@ -80,38 +104,44 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
             <dd className="font-medium">{fmtFecha(relacion.proximo_recordatorio)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-text-muted">Origen</dt>
-            <dd className="font-medium capitalize">{relacion.origen === "bolsa" ? "Bolsa común" : relacion.origen}</dd>
+            <dt className="text-xs text-text-muted">Reuniones</dt>
+            <dd className="font-medium">{reuniones.length}</dd>
           </div>
           <div>
             <dt className="text-xs text-text-muted">Desde</dt>
             <dd className="font-medium">{fmtFecha(relacion.created_at)}</dd>
           </div>
         </dl>
+
+        <div className="mt-4 border-t border-subtle/60 pt-4">
+          <SectionTitle>Categoría</SectionTitle>
+          <TagsEditor personaId={p.id} relacionId={relacion.id} estado={relacion.estado} actuales={p.etiquetas} todas={etiquetas} />
+          <p className="mt-2 text-xs text-text-muted">
+            {relacion.estado === "nueva"
+              ? "Ponle una etiqueta para clasificarlo, o archívalo si no es relevante."
+              : "Las etiquetas generales las ve todo el equipo; las personales (borde discontinuo) solo tú."}
+          </p>
+        </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="space-y-4">
-          <section className={`${card} p-4`}>
-            <SectionTitle>Etiquetas</SectionTitle>
-            <TagsEditor personaId={p.id} relacionId={relacion.id} estado={relacion.estado} actuales={p.etiquetas} todas={etiquetas} />
-            <p className="mt-2 text-xs text-text-muted">
-              Las generales las ve todo el equipo; las personales (borde discontinuo) solo tú.
-            </p>
-          </section>
-
-          <section className={`${card} p-4`}>
-            <SectionTitle>Mis notas</SectionTitle>
-            <NotasEditor relacionId={relacion.id} personaId={p.id} inicial={relacion.notas ?? ""} />
-          </section>
-        </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className={`${card} p-4`}>
+          <SectionTitle>Notas ({notas.length})</SectionTitle>
+          <NotasFeed
+            notas={notas}
+            destino={{ personaId: p.id }}
+            userId={user.id}
+            isAdmin={user.isAdmin}
+            mostrarReunion
+            placeholder={`Algo que el equipo deba saber de ${p.nombre.split(" ")[0]}…`}
+            vacio="Nadie ha tomado notas sobre esta persona. Las notas las ve todo el equipo que la conoce."
+          />
+        </section>
 
         <div className="space-y-4">
-          <section className={`${card} p-4`}>
-            <SectionTitle>Hitos</SectionTitle>
-            {hitos.length === 0 ? (
-              <p className="text-sm text-text-muted">No está en ningún hito.</p>
-            ) : (
+          {hitos.length > 0 ? (
+            <section className={`${card} p-4`}>
+              <SectionTitle>Hitos</SectionTitle>
               <ul className="flex flex-wrap gap-2">
                 {hitos.map((h, i) => {
                   const hecho = h.estado === "contactado";
@@ -131,45 +161,33 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
                   );
                 })}
               </ul>
-            )}
-            {eventos.length > 0 ? (
-              <ol className="mt-4 space-y-0 border-l-2 border-subtle pl-4">
-                {eventos.slice(0, 8).map((e, i) => (
-                  <Reveal as="li" key={e.id} index={i} className="relative pb-3 last:pb-0">
-                    <span
-                      className={`absolute -left-[23px] top-1 h-3 w-3 rounded-full ring-4 ring-card ${
-                        e.accion === "contactar" ? "bg-emerald-500" : e.accion === "incluir" ? "bg-icam-gold" : "bg-subtle"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <p className="text-sm text-text-body">
-                      {{ incluir: "Invitado a", contactar: "Contactado en", volver_pte: "Vuelve a pendiente en", quitar: "Quitado de" }[e.accion]}{" "}
-                      <span className="font-medium">{e.hito.nombre}</span>
-                      {e.canal ? <span className="text-text-muted"> · {e.canal}</span> : null}
-                    </p>
-                    <p className="text-xs text-text-muted">{fmtFechaCorta(e.created_at)}</p>
-                  </Reveal>
-                ))}
-              </ol>
-            ) : null}
-          </section>
+            </section>
+          ) : null}
 
           <section className={`${card} p-4`}>
-            <SectionTitle>Reuniones</SectionTitle>
-            {reuniones.length === 0 ? (
-              <p className="text-sm text-text-muted">Sin reuniones registradas. Aparecerán al conectar el calendario.</p>
+            <SectionTitle>Historial</SectionTitle>
+            {historial.length === 0 ? (
+              <p className="text-sm text-text-muted">Sin reuniones ni hitos todavía. Las reuniones llegan del calendario de Outlook.</p>
             ) : (
-              <ul className="space-y-2">
-                {reuniones.map((r) => (
-                  <li key={r.id} className="flex items-start gap-2 text-sm">
-                    <Icon name="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-                    <span>
-                      <span className="block font-medium">{r.asunto ?? "(sin asunto)"}</span>
-                      <span className="text-xs text-text-muted">{fmtFecha(r.fecha)}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <ol className="space-y-0 border-l-2 border-subtle pl-4">
+                {historial.map((item) =>
+                  item.tipo === "reunion" ? (
+                    <ReunionItem key={`r-${item.reunion.id}`} r={item.reunion} />
+                  ) : (
+                    <li key={`h-${item.id}`} className="relative pb-4 last:pb-0">
+                      <Punto icon="flag" tono={item.accion === "contactar" ? "bg-emerald-500" : item.accion === "incluir" ? "bg-icam-gold" : "bg-subtle"} />
+                      <p className="text-sm text-text-body">
+                        {item.texto}{" "}
+                        <Link href={`/hitos/${item.hito.id}`} className="font-medium hover:underline">
+                          {item.hito.nombre}
+                        </Link>
+                        {item.canal ? <span className="text-text-muted"> · {item.canal}</span> : null}
+                      </p>
+                      <p className="text-xs text-text-muted">{fmtFecha(item.fecha)}</p>
+                    </li>
+                  ),
+                )}
+              </ol>
             )}
           </section>
 
@@ -177,5 +195,62 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
         </div>
       </div>
     </div>
+  );
+}
+
+function Punto({ icon, tono }: { icon: IconName; tono: string }) {
+  return (
+    <span className={`absolute -left-[27px] top-0 flex h-5 w-5 items-center justify-center rounded-full ring-4 ring-card ${tono}`} aria-hidden="true">
+      <Icon name={icon} className="h-3 w-3 text-white" />
+    </span>
+  );
+}
+
+function ReunionItem({ r }: { r: ReunionDePersona }) {
+  const enlace = r.url_online?.startsWith("https://") ? r.url_online : null;
+  return (
+    <li className="relative pb-4 last:pb-0">
+      <Punto icon="calendar" tono={r.cancelada ? "bg-subtle" : "bg-icam-900"} />
+      <Link href={hrefReunion(r)} className={`text-sm font-medium hover:underline ${r.cancelada ? "text-text-muted line-through" : "text-text-primary"}`}>
+        {r.asunto ?? "(sin asunto)"}
+      </Link>
+      <p className="text-xs text-text-muted">
+        {fmtFecha(r.todo_el_dia ? r.fecha.slice(0, 10) : r.fecha)}
+        {r.todo_el_dia ? " · todo el día" : ` · ${horaCorta(r.fecha)}${r.fin ? `–${horaCorta(r.fin)}` : ""}`}
+        {r.ubicacion ? ` · ${r.ubicacion}` : ""}
+        {enlace ? " · en línea" : ""}
+      </p>
+      {r.internos.length > 0 ? (
+        <p className="text-xs text-text-muted">
+          Impar: {r.internos.map((i) => i.nombre).join(", ")}
+        </p>
+      ) : null}
+      {r.otros.length > 0 ? (
+        <p className="text-xs text-text-muted">
+          También:{" "}
+          {r.otros.slice(0, 6).map((o, i) => (
+            <span key={o.id}>
+              {i > 0 ? ", " : ""}
+              <Link href={`/contactos/${o.id}`} className="hover:underline">
+                {o.nombre}
+              </Link>
+            </span>
+          ))}
+          {r.otros.length > 6 ? ` y ${r.otros.length - 6} más` : ""}
+        </p>
+      ) : null}
+      {r.notas.length > 0 ? (
+        <ul className="mt-1.5 space-y-1">
+          {r.notas.map((n) => (
+            <li key={n.id} className="rounded-md bg-page px-2.5 py-1.5 text-sm">
+              <span className="whitespace-pre-wrap">{n.texto}</span>
+              <span className="mt-0.5 block text-xs text-text-muted">
+                {n.autor_nombre} · {fmtFecha(n.created_at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
   );
 }

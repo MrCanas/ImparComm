@@ -42,7 +42,7 @@ export function BottomNav({ pendientes }: { pendientes: number }) {
                 ) : null}
                 <span className="relative">
                   <Icon name={tab.icon} className="h-6 w-6" strokeWidth={active ? 2.1 : 1.7} />
-                  {tab.href === "/ritual" && pendientes > 0 ? (
+                  {tab.href === "/agenda" && pendientes > 0 ? (
                     <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-icam-gold px-1 text-center text-[10px] font-semibold leading-[18px] text-white">
                       {pendientes > 99 ? "99+" : pendientes}
                     </span>

@@ -58,6 +58,82 @@ export function externosDeEvento(
   return [...vistos.values()];
 }
 
+/** Asistentes internos de un evento (organizador incluido), sin duplicados. Solo para mostrar. */
+export function internosDeEvento(
+  evento: { attendees?: GraphEmail[] | null; organizer?: GraphEmail | null },
+  dominiosInternos: string[],
+): Asistente[] {
+  const internos = new Set(dominiosInternos.map((d) => d.toLowerCase()));
+  const vistos = new Map<string, Asistente>();
+  for (const a of [...(evento.organizer ? [evento.organizer] : []), ...(evento.attendees ?? [])]) {
+    const email = a.emailAddress?.address?.trim().toLowerCase();
+    if (!email || !email.includes("@")) continue;
+    if (!internos.has(email.split("@")[1]!)) continue;
+    if (!vistos.has(email)) vistos.set(email, { email, nombre: a.emailAddress?.name?.trim() || email });
+  }
+  return [...vistos.values()];
+}
+
+export interface GraphEvento {
+  iCalUId: string;
+  subject?: string | null;
+  isCancelled?: boolean;
+  isAllDay?: boolean;
+  start?: { dateTime: string; timeZone?: string } | null;
+  end?: { dateTime: string; timeZone?: string } | null;
+  location?: { displayName?: string | null } | null;
+  onlineMeeting?: { joinUrl?: string | null } | null;
+  attendees?: GraphEmail[] | null;
+  organizer?: GraphEmail | null;
+}
+
+/** Lo que recibe crm.registrar_reunion(p_empleado, p_reunion). */
+export interface PayloadReunion {
+  ical_uid: string;
+  inicio: string;
+  fin: string | null;
+  todo_el_dia: boolean;
+  asunto: string | null;
+  ubicacion: string | null;
+  url_online: string | null;
+  organizador: Asistente | null;
+  organizador_es_empleado: boolean;
+  internos: Asistente[];
+  externos: Asistente[];
+}
+
+/** Fecha de Graph pedida en UTC (`Prefer: outlook.timezone="UTC"`), que llega sin «Z». */
+export function fechaGraphUTC(dateTime: string): string {
+  return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(dateTime) ? dateTime : `${dateTime}Z`).toISOString();
+}
+
+/**
+ * Convierte un evento de Graph en el payload de registrar_reunion. Devuelve null
+ * si el evento no se registra (cancelado o sin datos mínimos).
+ */
+export function payloadReunion(
+  ev: GraphEvento,
+  dominiosInternos: string[],
+  emailEmpleado: string,
+): PayloadReunion | null {
+  if (ev.isCancelled || !ev.iCalUId || !ev.start?.dateTime) return null;
+  const org = ev.organizer?.emailAddress?.address?.trim().toLowerCase() || null;
+  const ubicacion = ev.location?.displayName?.trim() || null;
+  return {
+    ical_uid: ev.iCalUId,
+    inicio: fechaGraphUTC(ev.start.dateTime),
+    fin: ev.end?.dateTime ? fechaGraphUTC(ev.end.dateTime) : null,
+    todo_el_dia: Boolean(ev.isAllDay),
+    asunto: ev.subject?.trim() || null,
+    ubicacion,
+    url_online: ev.onlineMeeting?.joinUrl?.trim() || null,
+    organizador: org ? { email: org, nombre: ev.organizer?.emailAddress?.name?.trim() || org } : null,
+    organizador_es_empleado: org !== null && org === emailEmpleado.trim().toLowerCase(),
+    internos: internosDeEvento(ev, dominiosInternos),
+    externos: externosDeEvento(ev, dominiosInternos),
+  };
+}
+
 /** Texto plano a partir del HTML de un email (suficiente para leer la firma). */
 export function htmlATexto(html: string): string {
   return html
