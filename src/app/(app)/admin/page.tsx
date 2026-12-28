@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Segmented } from "@/components/ui/Segmented";
 import { getCrm } from "@/lib/db/server";
 import { flags } from "@/lib/flags";
 import { getGraphRoles } from "@/lib/graph/client";
-import { listEtiquetas, nombresEmpleados } from "@/modules/crm/data";
+import { listEquipos, listEtiquetas, nombresEmpleados } from "@/modules/crm/data";
+import { EquiposAdmin } from "@/modules/crm/ui/EquiposUI";
 import {
   BonosAdmin,
   ConfigAdmin,
@@ -19,11 +21,12 @@ import {
 export const metadata = { title: "Administración" };
 
 const TABS = [
-  { key: "equipo", label: "Equipo" },
-  { key: "etiquetas", label: "Etiquetas" },
-  { key: "bonos", label: "Bonos" },
-  { key: "permisos", label: "Permisos" },
-  { key: "integraciones", label: "Integraciones" },
+  { key: "equipo", label: "Equipo", ayuda: "Cuántos contactos lleva cada persona y cómo los tiene." },
+  { key: "equipos", label: "Equipos", ayuda: "Grupos de personas que comparten calendario y contactos entre sí. Cada miembro decide después qué comparte, en «Mis equipos»." },
+  { key: "etiquetas", label: "Etiquetas", ayuda: "Las etiquetas que usa todo el equipo, cada cuánto toca volver a verse y los parámetros generales." },
+  { key: "bonos", label: "Bonos", ayuda: "Los bonos conseguidos por puntos y si ya están pagados." },
+  { key: "permisos", label: "Permisos", ayuda: "Quién administra ImparComm y quién ve la bolsa común." },
+  { key: "integraciones", label: "Integraciones", ayuda: "El estado de las conexiones con Outlook, el correo y Zoho. Parte técnica." },
 ] as const;
 
 type Tab = (typeof TABS)[number]["key"];
@@ -41,12 +44,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     if (error) throw new Error(`resumen_empleados: ${error.message}`);
     contenido = (
       <>
-        <Link href="/analiticas?vista=equipo" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-icam-900 underline lg:min-h-0">
+        <Link href="/analiticas?vista=equipo" className="mb-4 inline-flex min-h-11 items-center gap-1 border-b border-icam-gold/50 text-sm text-icam-900 hover:border-icam-900 lg:min-h-0">
           Ver clasificación y gráficas del equipo en Analíticas →
         </Link>
         <ResumenEquipo filas={(data ?? []) as ResumenEmpleado[]} />
       </>
     );
+  }
+
+  if (tab === "equipos") {
+    contenido = <EquiposAdmin equipos={await listEquipos(db)} />;
   }
 
   if (tab === "etiquetas") {
@@ -108,21 +115,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Administración" subtitle="Vista consolidada del equipo y configuración de ImparComm." />
-      <nav className="-mx-3 mb-4 flex gap-2 overflow-x-auto no-scrollbar px-3 pb-1 sm:mx-0 sm:px-0" aria-label="Secciones">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={`/admin?tab=${t.key}`}
-            aria-current={tab === t.key ? "page" : undefined}
-            className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium transition ${
-              tab === t.key ? "bg-icam-900 text-white" : "border border-subtle bg-card text-text-body hover:bg-page"
-            }`}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <PageHeader eyebrow="Administración" title="El equipo y la" em="configuración" subtitle="Solo para administradores." />
+      <Segmented label="Secciones" value={tab} options={TABS.map((t) => ({ key: t.key, label: t.label, href: `/admin?tab=${t.key}` }))} />
+      <p className="mb-5 mt-3 text-sm text-text-muted">{TABS.find((t) => t.key === tab)!.ayuda}</p>
       {contenido}
     </>
   );

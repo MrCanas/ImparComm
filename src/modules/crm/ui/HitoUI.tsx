@@ -48,30 +48,30 @@ export function NuevoHitoForm({ etiquetas }: { etiquetas: Etiqueta[] }) {
         </div>
       </div>
       <fieldset>
-        <legend className={label}>Ámbito</legend>
+        <legend className={label}>¿Quién lo ve?</legend>
         <div className="grid grid-cols-2 gap-2">
           {(["general", "personal"] as const).map((a) => (
             <label
               key={a}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${
-                ambito === a ? "border-icam-900 bg-icam-900/5 font-medium" : "border-subtle"
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-[3px] border px-3 text-sm ${
+                ambito === a ? "border-icam-900 bg-icam-900/5 font-bold" : "border-ink/15"
               }`}
             >
               <input type="radio" name="ambito" value={a} checked={ambito === a} onChange={() => setAmbito(a)} className="accent-icam-900" />
-              {a === "general" ? "General (todo el equipo)" : "Personal (solo yo)"}
+              {a === "general" ? "Todo el equipo" : "Solo yo"}
             </label>
           ))}
         </div>
       </fieldset>
       <fieldset>
-        <legend className={label}>Etiquetas de filtro</legend>
+        <legend className={label}>¿A quién proponer? (opcional)</legend>
         <div className="flex flex-wrap gap-1.5">
           {visibles.map((e) => (
             <label key={e.id} className="cursor-pointer">
               <input type="checkbox" name="etiquetas" value={e.id} className="peer sr-only" />
               <span
-                className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium transition peer-checked:border-icam-900 peer-checked:bg-icam-900 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-icam-900/30 ${
-                  e.tipo === "general" ? "border-subtle" : "border-dashed border-icam-gold/70"
+                className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-bold transition peer-checked:border-icam-900 peer-checked:bg-icam-900 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-icam-900/30 ${
+                  e.tipo === "general" ? "border-ink/15" : "border-dashed border-icam-gold/70"
                 }`}
               >
                 {e.nombre}
@@ -79,12 +79,12 @@ export function NuevoHitoForm({ etiquetas }: { etiquetas: Etiqueta[] }) {
             </label>
           ))}
         </div>
-        <p className="mt-1 text-xs text-text-muted">Sin filtro, todos tus contactos clasificados serán candidatos.</p>
+        <p className="mt-2 text-[13px] text-text-muted">Si no eliges ninguna, se proponen todos tus contactos clasificados.</p>
       </fieldset>
-      {error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" className={btn.secondary} onClick={() => router.back()}>Cancelar</button>
-        <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Creando…" : "Abrir hito"}</button>
+        <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Creando…" : "Crear hito"}</button>
       </div>
     </form>
   );

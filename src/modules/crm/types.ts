@@ -30,6 +30,15 @@ export interface Relacion {
   origen: "calendario" | "manual" | "bolsa";
   created_at: string;
   persona: Persona;
+  /** Solo en contactos compartidos por el equipo: de quién es (nombres). */
+  de?: string;
+}
+
+/** Equipo: sus miembros y lo que cada uno comparte con los demás. */
+export interface Equipo {
+  id: string;
+  nombre: string;
+  miembros: { user_id: string; nombre: string; comparte_calendario: boolean; comparte_contactos: boolean }[];
 }
 
 export interface Hito {
@@ -95,6 +104,12 @@ export interface ReunionAgenda {
   n_externos: number;
   soy_organizador: boolean;
   n_notas: number;
+  /** Etiquetas con las que se ha clasificado la reunión. */
+  etiquetas: Etiqueta[];
+  /** ¿Está en mi calendario? */
+  mia: boolean;
+  /** Compañeros de equipo en cuyo calendario está (nombres). */
+  calendarios: string[];
   /** Externos que el empleado ve, con el estado de SU relación (null si no la tiene). */
   externos: { persona_id: string; nombre: string; estado: EstadoRelacion | null }[];
 }
@@ -114,6 +129,8 @@ export interface Nota {
 export interface AsistenteReunion {
   persona: Persona;
   relacion: { id: string; estado: EstadoRelacion } | null;
+  /** Sin relación propia: compañero que comparte este contacto (se puede abrir su ficha). */
+  de: string | null;
   notas: Nota[];
 }
 
@@ -135,7 +152,9 @@ export interface ReunionDePersona {
   internos: Contacto[];
   cancelada: boolean;
   otros: { id: string; nombre: string }[];
+  /** Notas de la reunión y las tomadas sobre esta persona en ella. */
   notas: Nota[];
+  etiquetas: Etiqueta[];
 }
 
 /** Bandeja «Por clasificar»: los pendientes agrupados por su reunión más reciente. */

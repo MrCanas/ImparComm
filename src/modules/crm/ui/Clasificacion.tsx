@@ -13,11 +13,10 @@ import {
   type ReactNode,
 } from "react";
 
-import { AnimatedNumber } from "@/components/fx/AnimatedNumber";
 import { useFx } from "@/components/fx/FxProvider";
 import { Icon } from "@/components/ui/Icon";
 import { btn } from "@/components/ui/styles";
-import { archivarVarias, cambiarEstado, clasificar, crearEtiqueta, deshacer } from "@/modules/crm/actions";
+import { archivarVarias, borrarNota, cambiarEstado, clasificar, crearEtiqueta, crearNota, deshacer } from "@/modules/crm/actions";
 import type { Etiqueta } from "@/modules/crm/types";
 import { etiquetasRapidas, TagPicker } from "@/modules/crm/ui/TagPicker";
 
@@ -25,11 +24,15 @@ import { etiquetasRapidas, TagPicker } from "@/modules/crm/ui/TagPicker";
 export interface Pendiente {
   relacionId: string;
   personaId: string;
+  /** La reunión desde la que se clasifica: el comentario queda ligado a ella. */
+  reunionId?: string | null;
 }
 
 interface Hecho extends Pendiente {
   accion: "clasificar" | "archivar";
   añadidas: string[];
+  /** El comentario guardado como nota, para poder deshacerlo. */
+  nota: { id: string; texto: string } | null;
 }
 
 interface ClasificacionApi {
@@ -42,6 +45,8 @@ interface ClasificacionApi {
   puedeDeshacer: boolean;
   elegidas: (relacionId: string) => Etiqueta[];
   alternar: (relacionId: string, e: Etiqueta, on?: boolean) => void;
+  comentario: (relacionId: string) => string;
+  comentar: (relacionId: string, texto: string) => void;
   crear: (nombre: string, tipo: Etiqueta["tipo"]) => Promise<Etiqueta | null>;
   clasificar: (p: Pendiente) => void;
   archivar: (p: Pendiente) => void;
@@ -83,6 +88,7 @@ export function ClasificacionProvider({
   const fx = useFx();
   const [catalogo, setCatalogo] = useState(etiquetas);
   const [seleccion, setSeleccion] = useState<Record<string, Etiqueta[]>>({});
+  const [comentarios, setComentarios] = useState<Record<string, string>>({});
   const [historial, setHistorial] = useState<Hecho[]>([]);
   const [puntos, setPuntos] = useState(puntosIniciales);
   const [error, setError] = useState("");
@@ -114,6 +120,22 @@ export function ClasificacionProvider({
     });
   }
 
+  const comentario = useCallback((relacionId: string) => comentarios[relacionId] ?? "", [comentarios]);
+  const comentar = useCallback((relacionId: string, texto: string) => setComentarios((m) => ({ ...m, [relacionId]: texto })), []);
+
+  /** Guarda el comentario como nota del contacto (ligada a la reunión, si la hay). */
+  async function guardarComentario(p: Pendiente): Promise<Hecho["nota"]> {
+    const texto = (comentarios[p.relacionId] ?? "").trim();
+    if (!texto) return null;
+    const res = await crearNota({ personaId: p.personaId, reunionId: p.reunionId ?? null }, texto);
+    if (!res.ok) {
+      fx.avisar({ icon: "x", titulo: "El comentario no se ha guardado", detalle: `${res.error}. Puedes escribirlo en la ficha del contacto.` });
+      return null;
+    }
+    setComentarios((m) => ({ ...m, [p.relacionId]: "" }));
+    return { id: res.data!.id, texto };
+  }
+
   async function crear(nombre: string, tipo: Etiqueta["tipo"]) {
     const res = await crearEtiqueta(nombre, tipo);
     if (!res.ok) {
@@ -134,7 +156,7 @@ export function ClasificacionProvider({
     const ids = (seleccion[p.relacionId] ?? []).map((e) => e.id);
     if (ids.length === 0) {
       setActivoElegido(p.relacionId);
-      setError("Elige al menos una etiqueta o archiva.");
+      setError("Antes de clasificar, elige al menos una etiqueta. Si no te interesa esta persona, pulsa «Archivar».");
       return;
     }
     setError("");
@@ -144,13 +166,10 @@ export function ClasificacionProvider({
         setError(res.error);
         return;
       }
-      setHistorial((h) => [...h, { ...p, accion: "clasificar", añadidas: res.data?.añadidas ?? [] }]);
+      const nota = await guardarComentario(p);
+      setHistorial((h) => [...h, { ...p, accion: "clasificar", añadidas: res.data?.añadidas ?? [], nota }]);
       setActivoElegido(siguienteDe(p.relacionId));
-      fx.flotar("+1", marcadorRef.current);
-      if (Math.floor((puntos + 1) / porBono) > Math.floor(puntos / porBono)) {
-        fx.celebrar("bono");
-        fx.avisar({ icon: "star", titulo: "Bono conseguido", detalle: `Has llegado a ${puntos + 1} puntos` });
-      }
+      // Los puntos se siguen sumando en el servidor; aquí ya no se celebran: se ven en Analíticas.
       setPuntos((n) => n + 1);
       if (lista.length === 1) fx.avisar({ icon: "check", titulo: "Todo clasificado", detalle: "No quedan contactos pendientes aquí" });
       router.refresh();
@@ -166,7 +185,8 @@ export function ClasificacionProvider({
         setError(res.error);
         return;
       }
-      setHistorial((h) => [...h, { ...p, accion: "archivar", añadidas: [] }]);
+      const nota = await guardarComentario(p);
+      setHistorial((h) => [...h, { ...p, accion: "archivar", añadidas: [], nota }]);
       setActivoElegido(siguienteDe(p.relacionId));
       router.refresh();
     });
@@ -195,6 +215,11 @@ export function ClasificacionProvider({
       if (!res.ok) {
         setError(res.error);
         return;
+      }
+      // El comentario vuelve al campo, para no perder lo escrito.
+      if (ultimo.nota) {
+        const borrada = await borrarNota(ultimo.nota.id);
+        if (borrada.ok) setComentarios((m) => ({ ...m, [ultimo.relacionId]: ultimo.nota!.texto }));
       }
       if (ultimo.accion === "clasificar") setPuntos((n) => n - 1);
       setHistorial((h) => h.slice(0, -1));
@@ -233,9 +258,13 @@ export function ClasificacionProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  // Al cambiar de contacto activo, que se vea.
+  // Al pasar de un contacto a otro, que se vea. Al abrir el panel no: se
+  // empieza por arriba, donde está la reunión y su clasificación.
+  const activoPrevio = useRef<string | null>(null);
   useEffect(() => {
-    if (!activoId) return;
+    const previo = activoPrevio.current;
+    activoPrevio.current = activoId;
+    if (!activoId || !previo) return;
     document.getElementById(`pendiente-${activoId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [activoId]);
 
@@ -249,6 +278,8 @@ export function ClasificacionProvider({
     puedeDeshacer: historial.length > 0,
     elegidas,
     alternar,
+    comentario,
+    comentar,
     crear,
     clasificar: onClasificar,
     archivar: onArchivar,
@@ -274,16 +305,6 @@ export function useRegistrarPendientes(lista: Pendiente[]) {
   }, [estable, registrar]);
 }
 
-/** Marcador de puntos (sale el «+1» desde aquí). */
-export function MarcadorPuntos() {
-  const { puntos, porBono, marcadorRef } = useClasificacion();
-  return (
-    <span ref={marcadorRef} className="inline-flex items-center gap-1 rounded-full bg-icam-gold/15 px-2.5 py-1 text-xs font-semibold text-[#7d6235]">
-      <AnimatedNumber value={puntos} /> pts · {((puntos % porBono) + porBono) % porBono}/{porBono}
-    </span>
-  );
-}
-
 /** Etiquetas rápidas + Clasificar / Archivar para un contacto por clasificar. */
 export function ClasificarControles({ pendiente }: { pendiente: Pendiente }) {
   const c = useClasificacion();
@@ -291,6 +312,7 @@ export function ClasificarControles({ pendiente }: { pendiente: Pendiente }) {
   const elegidas = c.elegidas(pendiente.relacionId);
   return (
     <div className="space-y-2" onFocusCapture={() => c.activar(pendiente.relacionId)}>
+      <p className="rotulo">¿Quién es? Elige sus etiquetas</p>
       <TagPicker
         quick
         atajos={activo}
@@ -302,15 +324,31 @@ export function ClasificarControles({ pendiente }: { pendiente: Pendiente }) {
         onCreate={c.crear}
         disabled={c.pending}
       />
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className={btn.danger} disabled={c.pending} onClick={() => c.archivar(pendiente)}>
-          <Icon name="archive" className="h-4 w-4" /> Archivar
-        </button>
-        <button type="button" className={btn.primary} disabled={c.pending} onClick={() => c.clasificar(pendiente)}>
+      <div>
+        <label htmlFor={`comentario-${pendiente.relacionId}`} className="rotulo mb-1.5 block">
+          Comentario <span className="font-normal normal-case tracking-normal">(opcional)</span>
+        </label>
+        <textarea
+          id={`comentario-${pendiente.relacionId}`}
+          rows={2}
+          maxLength={10000}
+          value={c.comentario(pendiente.relacionId)}
+          onChange={(e) => c.comentar(pendiente.relacionId, e.target.value)}
+          disabled={c.pending}
+          placeholder="De qué hablasteis, qué le interesa, cuándo volver a llamar…"
+          className="w-full rounded-[3px] border border-ink/15 bg-white px-3 py-2 text-[15px] text-ink placeholder:text-text-muted/80 transition focus:border-icam-900 focus:outline-none focus:ring-[3px] focus:ring-icam-900/25"
+        />
+        <p className="mt-1 text-xs text-text-muted">Se guarda como nota del contacto al clasificar. La ve el equipo que también le conoce.</p>
+      </div>
+      <div className="flex gap-2">
+        <button type="button" className={`${btn.primary} flex-1`} disabled={c.pending} onClick={() => c.clasificar(pendiente)}>
           <Icon name="check" className="h-4 w-4" /> Clasificar
         </button>
+        <button type="button" className={`${btn.ghost} px-3`} disabled={c.pending} onClick={() => c.archivar(pendiente)} title="No me interesa: se archiva y se puede recuperar">
+          <Icon name="archive" className="h-4 w-4" /> Archivar
+        </button>
       </div>
-      {activo && c.error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{c.error}</p> : null}
+      {activo && c.error ? <p className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{c.error}</p> : null}
     </div>
   );
 }
@@ -319,17 +357,20 @@ export function ClasificarControles({ pendiente }: { pendiente: Pendiente }) {
 export function AyudaTeclado() {
   const c = useClasificacion();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle/60 pt-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-3">
       <button type="button" className={`${btn.ghost} min-h-9 px-2`} disabled={!c.puedeDeshacer || c.pending} onClick={c.deshacer}>
-        <Icon name="undo" className="h-4 w-4" /> Deshacer
+        <Icon name="undo" className="h-4 w-4" /> Deshacer lo último
       </button>
-      <p className="hidden text-xs text-text-muted [@media(hover:hover)]:block">
-        <Kbd>1</Kbd>–<Kbd>9</Kbd> etiquetas · <Kbd>→</Kbd> clasificar · <Kbd>←</Kbd> archivar · <Kbd>J</Kbd>/<Kbd>K</Kbd> mover · <Kbd>Z</Kbd> deshacer
-      </p>
+      <details className="hidden text-xs text-text-muted [@media(hover:hover)]:block">
+        <summary className="cursor-pointer select-none text-right text-icam-900 hover:underline">Atajos de teclado</summary>
+        <p className="mt-2 leading-6">
+          <Kbd>1</Kbd>–<Kbd>9</Kbd> etiquetas · <Kbd>→</Kbd> clasificar · <Kbd>←</Kbd> archivar · <Kbd>J</Kbd>/<Kbd>K</Kbd> mover · <Kbd>Z</Kbd> deshacer
+        </p>
+      </details>
     </div>
   );
 }
 
 function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-subtle bg-card px-1 font-mono text-[11px] text-text-body">{children}</kbd>;
+  return <kbd className="rounded border border-ink/15 bg-card px-1 font-mono text-[11px] text-text-body">{children}</kbd>;
 }

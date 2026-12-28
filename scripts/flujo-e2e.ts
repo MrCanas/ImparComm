@@ -74,7 +74,7 @@ async function main() {
     await page.goto(`${BASE}/`);
     await page.waitForSelector("h1");
     ok((await page.textContent("h1"))?.startsWith("Hola"), `Inicio carga con sesión (${await page.textContent("h1")})`);
-    ok(await page.locator("text=días de racha").count() > 0, "Inicio muestra la franja de actividad");
+    ok(await page.locator("text=Contactos por clasificar").count() > 0, "Inicio muestra las tarjetas de «Hoy»");
     await foto(page, "inicio");
 
     // 2. Alta manual
@@ -102,12 +102,12 @@ async function main() {
     // 4. Hito: invitar y marcar contactado
     const hitoId = (await q("select id from crm.hitos where ambito='general' and nombre='Proveedor' limit 1")).rows[0].id as string;
     await page.goto(`${BASE}/hitos/${hitoId}`);
-    await page.waitForSelector("text=Candidatos");
+    await page.waitForSelector("text=Por invitar");
     const invitar = page.locator("button:has-text('Invitar')").first();
     ok(await invitar.count() > 0, "El contacto clasificado aparece como candidato");
     await invitar.click();
     // En móvil la tarjeta pasa a la pestaña Pendientes (que queda oculta): hay que cambiar de pestaña.
-    await page.getByRole("button", { name: /^Pendientes/ }).click();
+    await page.getByRole("button", { name: /^Por contactar/ }).click();
     const btnContactado = page.getByRole("button", { name: "Contactado", exact: true });
     await btnContactado.waitFor({ timeout: 15000 });
     ok(true, "Invitado: pasa a Pendientes");

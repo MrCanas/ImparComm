@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
-import { btn, card, input, label } from "@/components/ui/styles";
+import { btn, input, label } from "@/components/ui/styles";
 import {
   actualizarPersona,
   cambiarEstado,
@@ -25,7 +25,8 @@ export function TagsEditor({
   todas,
 }: {
   personaId: string;
-  relacionId: string;
+  /** null: contacto de un compañero de equipo (se etiqueta, pero su estado no se toca). */
+  relacionId: string | null;
   estado: EstadoRelacion;
   actuales: Etiqueta[];
   todas: Etiqueta[];
@@ -47,7 +48,7 @@ export function TagsEditor({
         return;
       }
       // Etiquetar desde la ficha a alguien «nuevo» lo clasifica (y suma el punto).
-      if (estado === "nueva") await cambiarEstado(relacionId, "clasificada");
+      if (estado === "nueva" && relacionId) await cambiarEstado(relacionId, "clasificada");
       router.refresh();
     });
   }
@@ -83,7 +84,7 @@ export function TagsEditor({
   return (
     <>
       <TagPicker selected={selected} all={catalogo} onAdd={add} onRemove={remove} onCreate={create} disabled={pending} />
-      {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
     </>
   );
 }
@@ -111,24 +112,24 @@ export function ContactoAcciones({
   }
 
   return (
-    <section className={`${card} p-4`}>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       {estado === "archivada" ? (
         <>
-          <p className="mb-3 text-sm text-text-muted">Este contacto está archivado. Puedes recuperarlo cuando quieras.</p>
-          <button type="button" className={`${btn.primary} w-full`} disabled={pending} onClick={() => run(() => recuperar(relacionId, tieneEtiquetas))}>
+          <p className="text-sm text-text-muted">Este contacto está archivado: no aparece en tus listas. Puedes recuperarlo cuando quieras.</p>
+          <button type="button" className={`${btn.primary} shrink-0`} disabled={pending} onClick={() => run(() => recuperar(relacionId, tieneEtiquetas))}>
             <Icon name="undo" className="h-4 w-4" /> Recuperar contacto
           </button>
         </>
       ) : (
         <>
-          <p className="mb-3 text-sm text-text-muted">¿No es relevante? Archívalo: deja de aparecer, pero se puede recuperar.</p>
-          <button type="button" className={`${btn.danger} w-full`} disabled={pending} onClick={() => run(() => cambiarEstado(relacionId, "archivada"))}>
+          <p className="text-sm text-text-muted">¿Ya no es relevante? Archívalo: deja de aparecer, pero se puede recuperar.</p>
+          <button type="button" className={`${btn.secondary} shrink-0`} disabled={pending} onClick={() => run(() => cambiarEstado(relacionId, "archivada"))}>
             <Icon name="archive" className="h-4 w-4" /> Archivar
           </button>
         </>
       )}
-      {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
-    </section>
+      {error ? <p className="text-sm text-danger sm:basis-full">{error}</p> : null}
+    </div>
   );
 }
 
@@ -154,7 +155,7 @@ export function EditarPersona({ persona }: { persona: Persona }) {
   return (
     <>
       <button type="button" className={`${btn.secondary} shrink-0 px-3`} onClick={() => setOpen(true)}>
-        Editar
+        <Icon name="pencil" className="h-4 w-4" /> Editar
       </button>
       <Modal
         open={open}
@@ -181,7 +182,7 @@ export function EditarPersona({ persona }: { persona: Persona }) {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className={label} htmlFor="ep-email">Email</label>
+              <label className={label} htmlFor="ep-email">Correo</label>
               <input id="ep-email" name="email" type="email" defaultValue={persona.email ?? ""} className={input} />
             </div>
             <div>
@@ -197,7 +198,7 @@ export function EditarPersona({ persona }: { persona: Persona }) {
               <input id="ep-cargo" name="cargo" defaultValue={persona.cargo ?? ""} className={input} />
             </div>
           </div>
-          {error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+          {error ? <p className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
         </form>
       </Modal>
     </>

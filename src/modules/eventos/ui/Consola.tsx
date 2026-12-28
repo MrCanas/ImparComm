@@ -191,16 +191,16 @@ export function Consola({
           <Badge tone={est.tono}>{est.texto}</Badge>
           {modoPrueba ? <Badge tone="gold">Modo prueba: solo @yopmail.com</Badge> : <Badge tone="red">Envío real</Badge>}
           <span className="text-sm text-text-muted">Hoy: {enviadosHoy} / {topeDiario} correos</span>
-          {activa ? <span className="ml-auto animate-pulse text-sm font-medium text-emerald-700">● Esta pestaña está enviando</span> : null}
+          {activa ? <span className="ml-auto animate-pulse text-sm font-bold text-ok">● Esta pestaña está enviando</span> : null}
         </div>
-        {envio.motivo_pausa && envio.estado === "pausado" ? <p className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">{envio.motivo_pausa}</p> : null}
+        {envio.motivo_pausa && envio.estado === "pausado" ? <p className="rounded bg-icam-gold/15 px-3 py-2 text-sm text-icam-gold-hover">{envio.motivo_pausa}</p> : null}
         <div className="h-2 overflow-hidden rounded bg-page">
           <div className="h-full bg-icam-900 transition-all" style={{ width: `${total ? (hechos / total) * 100 : 0}%` }} />
         </div>
         <div className="grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-6">
           {(["pendiente", "enviado", "error", "incierto", "omitido", "enviando"] as const).map((k) => (
             <div key={k} className="rounded bg-page p-2">
-              <p className="text-lg font-semibold text-text-primary">{conteo[k] ?? 0}</p>
+              <p className="text-lg font-bold text-text-primary">{conteo[k] ?? 0}</p>
               <p className="text-xs capitalize text-text-muted">{k}</p>
             </div>
           ))}
@@ -226,7 +226,7 @@ export function Consola({
         </div>
 
         {esperado !== null ? (
-          <div className="space-y-2 rounded-md border border-icam-900/30 p-3">
+          <div className="space-y-2 rounded-[3px] border border-icam-900/30 p-3">
             <p className="text-sm">
               Se enviará a <strong>{esperado}</strong> destinatarios con la plantilla y el segmento vigentes, a un correo cada {envio.delay_ms / 1000} s
               (≈ {Math.ceil((esperado * envio.delay_ms) / 60000)} min). Para confirmar escribe <strong>ENVIAR {esperado}</strong>:
@@ -240,18 +240,18 @@ export function Consola({
             </div>
           </div>
         ) : null}
-        {error ? <p className="text-sm text-red-700">{error}</p> : null}
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
       </div>
 
       {inciertos.length ? (
         <div className={`${card} p-4`}>
-          <p className="mb-2 font-medium text-text-primary">Por revisar ({inciertos.length})</p>
+          <p className="mb-2 font-bold text-text-primary">Por revisar ({inciertos.length})</p>
           <p className="mb-2 text-sm text-text-muted">
             «Incierto» = se cortó la conexión mientras se enviaba: no sabemos si llegó. Compruébalo (p. ej. en el buzón de prueba) y decide. Nada se reenvía solo.
           </p>
           <ul className="space-y-2 text-sm">
             {inciertos.map((d) => (
-              <li key={d.invitado_id} className="flex flex-wrap items-center gap-2 border-b border-subtle/40 pb-2">
+              <li key={d.invitado_id} className="flex flex-wrap items-center gap-2 border-b border-ink/10 pb-2">
                 <Badge tone="red">{d.estado}</Badge>
                 <span>{d.email}</span>
                 <span className="text-xs text-text-muted">{d.error}</span>
@@ -268,20 +268,20 @@ export function Consola({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={`${card} p-4`}>
-          <p className="mb-2 font-medium text-text-primary">Registro en directo</p>
+          <p className="mb-2 font-bold text-text-primary">Registro en directo</p>
           <ul className="max-h-96 space-y-1 overflow-auto font-mono text-xs">
             {registro.length ? registro.map((l, i) => (
-              <li key={i} className={l.tono === "ok" ? "text-emerald-700" : l.tono === "error" ? "text-red-700" : l.tono === "aviso" ? "text-amber-700" : "text-text-muted"}>
+              <li key={i} className={l.tono === "ok" ? "text-ok" : l.tono === "error" ? "text-danger" : l.tono === "aviso" ? "text-icam-gold-hover" : "text-text-muted"}>
                 {l.hora} · {l.texto}
               </li>
             )) : <li className="text-text-muted">Sin actividad en esta pestaña.</li>}
           </ul>
         </div>
         <div className={`${card} p-4`}>
-          <p className="mb-2 font-medium text-text-primary">Destinatarios ({destinatarios.length})</p>
+          <p className="mb-2 font-bold text-text-primary">Destinatarios ({destinatarios.length})</p>
           <ul className="max-h-96 overflow-auto text-xs">
             {destinatarios.map((d) => (
-              <li key={d.invitado_id} className="flex gap-2 border-b border-subtle/40 py-1">
+              <li key={d.invitado_id} className="flex gap-2 border-b border-ink/10 py-1">
                 <span className="w-20 shrink-0">{d.estado}</span>
                 <span className="truncate">{d.email}</span>
                 <span className="ml-auto shrink-0 text-text-muted">{d.enviado_en ? fechaHora(d.enviado_en) : ""}{d.plantilla_version ? ` · v${d.plantilla_version}` : ""}</span>

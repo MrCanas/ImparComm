@@ -42,7 +42,7 @@ export function MarcaAjustes({ marca: inicial, modoPrueba, entornoReal }: { marc
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className={`${card} space-y-4 p-4`}>
-        <p className="font-medium text-text-primary">Marca de los correos</p>
+        <p className="font-bold text-text-primary">Marca de los correos</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {NUMEROS.map((n) => (
             <div key={n.k}>
@@ -54,7 +54,7 @@ export function MarcaAjustes({ marca: inicial, modoPrueba, entornoReal }: { marc
             <div key={c.k}>
               <label className={label}>{c.t}</label>
               <div className="flex gap-2">
-                <input type="color" value={m[c.k] as string} onChange={(e) => setM({ ...m, [c.k]: e.target.value })} className="h-11 w-12 rounded border border-subtle" />
+                <input type="color" value={m[c.k] as string} onChange={(e) => setM({ ...m, [c.k]: e.target.value })} className="h-11 w-12 rounded border border-ink/15" />
                 <input className={input} value={m[c.k] as string} onChange={(e) => setM({ ...m, [c.k]: e.target.value })} />
               </div>
             </div>
@@ -69,7 +69,7 @@ export function MarcaAjustes({ marca: inicial, modoPrueba, entornoReal }: { marc
       <div className="space-y-4">
         {/* eslint-disable-next-line @next/next/no-page-custom-font -- solo esta vista previa necesita las fuentes del correo */}
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville&family=Lato:wght@400;700&display=swap" precedence="default" />
-        <div className="rounded-lg border border-subtle p-6" style={{ background: m.colorFondo }}>
+        <div className="rounded-lg border border-ink/15 p-6" style={{ background: m.colorFondo }}>
           <div className="mx-auto p-6" style={{ background: m.colorTarjeta, maxWidth: m.anchoMax }}>
             <p style={{ fontFamily: FUENTE_TITULO, fontSize: m.tituloTamano, letterSpacing: m.tituloEspaciado, color: m.colorPrincipal, textAlign: "center", textTransform: "uppercase", margin: 0 }}>
               CÓCTEL DE NAVIDAD
@@ -85,7 +85,7 @@ export function MarcaAjustes({ marca: inicial, modoPrueba, entornoReal }: { marc
         </div>
 
         <div className={`${card} space-y-3 p-4`}>
-          <p className="font-medium text-text-primary">Modo de envío</p>
+          <p className="font-bold text-text-primary">Modo de envío</p>
           {modoPrueba || !entornoReal ? (
             <>
               <p className="text-sm">
@@ -109,12 +109,12 @@ export function MarcaAjustes({ marca: inicial, modoPrueba, entornoReal }: { marc
             </>
           ) : (
             <>
-              <p className="text-sm text-red-700"><strong>Envío real activado.</strong> Los envíos llegan a los invitados.</p>
+              <p className="text-sm text-danger"><strong>Envío real activado.</strong> Los envíos llegan a los invitados.</p>
               <button type="button" className={btn.secondary} disabled={pendiente} onClick={() => run(() => cambiarModoPrueba(true, ""), "Modo prueba activado.")}>Volver a modo prueba</button>
             </>
           )}
         </div>
-        {msg ? <p className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.t}</p> : null}
+        {msg ? <p className={`text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.t}</p> : null}
       </div>
     </div>
   );

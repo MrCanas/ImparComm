@@ -116,7 +116,7 @@ export function EditorPlantilla({
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         <div className={`${card} space-y-3 p-4`}>
-          <p className="text-xs uppercase tracking-wider text-text-muted">{tipoEtiqueta} · versión {version}{sucio ? " · cambios sin guardar" : ""}</p>
+          <p className="rotulo">{tipoEtiqueta} · versión {version}{sucio ? " · cambios sin guardar" : ""}</p>
           <div>
             <label className={label} htmlFor="pl-nombre">Nombre interno</label>
             <input id="pl-nombre" className={input} value={c.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
@@ -149,7 +149,7 @@ export function EditorPlantilla({
             {c.bloques.map((b, i) => (
               <div key={i} className={`${card} space-y-2 p-3`}>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium uppercase tracking-wider text-text-muted">{NUEVOS.find((n) => n.tipo === b.tipo)?.etiqueta}</span>
+                  <span className="rotulo">{NUEVOS.find((n) => n.tipo === b.tipo)?.etiqueta}</span>
                   <span className="ml-auto flex gap-1">
                     <button type="button" className={btn.ghost} onClick={() => mover(i, -1)} aria-label="Subir">↑</button>
                     <button type="button" className={btn.ghost} onClick={() => mover(i, 1)} aria-label="Bajar">↓</button>
@@ -179,12 +179,12 @@ export function EditorPlantilla({
             <input id="pl-destino" aria-label="Dirección de prueba (@yopmail.com)" className={`${input} max-w-60`} value={destino} onChange={(e) => setDestino(e.target.value)} />
             <button type="button" className={btn.secondary} onClick={probar} disabled={pendiente}>Enviar prueba</button>
           </div>
-          {mensaje ? <p className={`text-sm ${mensaje.ok ? "text-emerald-700" : "text-red-700"}`}>{mensaje.texto}</p> : null}
+          {mensaje ? <p className={`text-sm ${mensaje.ok ? "text-ok" : "text-danger"}`}>{mensaje.texto}</p> : null}
         </div>
 
         {versiones.length > 1 ? (
           <details className={`${card} p-4 text-sm`}>
-            <summary className="cursor-pointer font-medium">Versiones ({versiones.length})</summary>
+            <summary className="cursor-pointer font-bold">Versiones ({versiones.length})</summary>
             <ul className="mt-2 space-y-1">
               {versiones.map((v) => (
                 <li key={v.version} className="flex items-center gap-2">
@@ -228,10 +228,10 @@ export function EditorPlantilla({
           {vista ? <p className="text-sm"><span className="text-text-muted">Asunto:</span> <strong>{vista.asunto}</strong></p> : null}
           {rev && (rev.errores.length || rev.avisos.length) ? (
             <ul className="space-y-1 text-xs">
-              {rev.errores.map((e) => <li key={e} className="text-red-700">✗ {e}</li>)}
-              {rev.avisos.map((a) => <li key={a} className="text-amber-700">! {a}</li>)}
+              {rev.errores.map((e) => <li key={e} className="text-danger">✗ {e}</li>)}
+              {rev.avisos.map((a) => <li key={a} className="text-icam-gold-hover">! {a}</li>)}
             </ul>
-          ) : rev ? <p className="text-xs text-emerald-700">✓ Revisión sin problemas</p> : null}
+          ) : rev ? <p className="text-xs text-ok">✓ Revisión sin problemas</p> : null}
         </div>
         {vista ? (
           verTexto ? (
@@ -241,7 +241,7 @@ export function EditorPlantilla({
               title="Vista previa"
               sandbox=""
               srcDoc={vista.html}
-              className="mx-auto block h-[80vh] rounded-lg border border-subtle bg-white"
+              className="mx-auto block h-[80vh] rounded-lg border border-ink/15 bg-white"
               style={{ width: movil ? 375 : "100%" }}
             />
           )

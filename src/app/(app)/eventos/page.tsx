@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge } from "@/components/ui/Badge";
+import { Notice } from "@/components/ui/Notice";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 import { btn, card } from "@/components/ui/styles";
 import { getCrm } from "@/lib/db/server";
@@ -21,8 +22,10 @@ export default async function EventosPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        title="Eventos"
-        subtitle="Invitaciones con respuesta, envíos controlados y lista de asistentes."
+        eyebrow="Eventos"
+        title="Invitaciones y"
+        em="asistentes"
+        subtitle="Para cada evento: sube la lista de invitados, escribe los correos, envíalos cuando tú decidas y mira quién viene."
         actions={
           <>
             <Link href="/eventos/marca" className={btn.secondary}>Marca y modo de envío</Link>
@@ -30,17 +33,17 @@ export default async function EventosPage({ searchParams }: { searchParams: Prom
           </>
         }
       />
-      <div className={`mb-4 rounded-md px-4 py-3 text-sm ${prueba ? "bg-amber-50 text-amber-900" : "bg-red-50 text-red-800"}`}>
+      <Notice tone={prueba ? "info" : "danger"} className="mb-5">
         {prueba ? (
           <>
-            <strong>Modo prueba activo.</strong> Solo se pueden enviar correos a direcciones @yopmail.com.
+            <strong>Modo prueba.</strong> Puedes probar sin miedo: los correos solo salen hacia direcciones @yopmail.com.
           </>
         ) : (
           <>
-            <strong>Envío real activado.</strong> Los envíos llegan a los invitados reales.
+            <strong>Envío real activado.</strong> Los correos que envíes llegan a los invitados de verdad.
           </>
         )}
-      </div>
+      </Notice>
 
       {nuevo ? (
         <div className="mb-6">
@@ -50,15 +53,15 @@ export default async function EventosPage({ searchParams }: { searchParams: Prom
 
       {eventos.length === 0 && !nuevo ? (
         <EmptyState title="Aún no hay eventos" action={<Link href="/eventos?nuevo=1" className={btn.primary}>Crear el primero</Link>}>
-          Crea el evento, importa la lista de invitados, diseña las plantillas y lanza los envíos a mano.
+          Crea el evento, sube la lista de invitados, escribe los correos y envíalos cuando tú decidas.
         </EmptyState>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {eventos.map((e) => (
             <li key={e.id}>
-              <Link href={`/eventos/${e.id}`} className={`${card} block p-4 transition hover:border-icam-900/30`}>
+              <Link href={`/eventos/${e.id}`} className={`${card} fx-lift block p-5`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-text-primary">{e.nombre}</p>
+                  <p className="font-serif text-lg leading-tight text-ink">{e.nombre}</p>
                   <Badge tone={e.estado === "activo" ? "green" : e.estado === "cerrado" ? "muted" : "gold"}>
                     {e.estado === "activo" ? "Activo" : e.estado === "cerrado" ? "Cerrado" : "Borrador"}
                   </Badge>

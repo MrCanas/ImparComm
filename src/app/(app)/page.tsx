@@ -1,159 +1,209 @@
 import Link from "next/link";
 
-import { AvatarStack } from "@/components/fx/AvatarStack";
-import { ProgressBar, ProgressRing } from "@/components/fx/Progress";
-import { Reveal } from "@/components/fx/Reveal";
-import { Badge } from "@/components/ui/Badge";
+import { NAV_ITEMS } from "@/components/layout/nav";
+import { HowItWorks } from "@/components/ui/HowItWorks";
 import { Icon } from "@/components/ui/Icon";
-import { KPICard } from "@/components/ui/KPICard";
-import { EmptyState, SectionTitle } from "@/components/ui/PageHeader";
-import { btn, card } from "@/components/ui/styles";
+import { Seccion } from "@/components/ui/PageHeader";
+import { StatusCard } from "@/components/ui/StatusCard";
+import { btn, card, enlace } from "@/components/ui/styles";
 import { getCrm } from "@/lib/db/server";
-import { diasDesde, fmtFecha, hoyMadrid } from "@/lib/format";
-import { desdeDias, getHitosResumen, getMiPosicion, getPuntos, getStatsEmpleado, listHitos, listMisRelaciones } from "@/modules/crm/data";
-import { objetivosDe, rachaDe } from "@/modules/crm/gamificacion";
-import { ResumenActividad } from "@/modules/crm/ui/Actividad";
+import { hoyMadrid } from "@/lib/format";
+import { getHitosResumen, listHitos, listMisRelaciones } from "@/modules/crm/data";
 
+const FECHA = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+const PASOS = [
+  { title: "Tus reuniones llegan solas", text: "La Agenda muestra tu calendario de Outlook. No hay que copiar nada." },
+  { title: "Clasifica a quien conoces", text: "A cada persona nueva, ponle una etiqueta o archívala si no es relevante." },
+  { title: "Toma notas", text: "De la reunión o de la persona. Las ve el equipo que también la conoce." },
+  { title: "Invítalos a los hitos", text: "Cuando Impar tenga algo que contar, elige a quién avisar y márcalo al contactarle." },
+];
+
+const plural = (n: number, uno: string, varios: string) => `${n === 1 ? uno : varios}`;
+
+/**
+ * Inicio: qué tengo pendiente hoy, cada cosa con su botón, y qué se hace en
+ * cada pantalla. La racha, los objetivos y los puntos viven en Analíticas.
+ */
 export default async function InicioPage() {
   const { db, user } = await getCrm();
-  const [relaciones, puntos, hitos, stats, posicion, resumen] = await Promise.all([
-    listMisRelaciones(db, user.id),
-    getPuntos(db),
-    listHitos(db),
-    getStatsEmpleado(db, desdeDias(7)),
-    getMiPosicion(db, desdeDias(7)),
-    getHitosResumen(db),
-  ]);
+  const [relaciones, hitos, resumen] = await Promise.all([listMisRelaciones(db, user.id), listHitos(db), getHitosResumen(db)]);
 
   const hoy = hoyMadrid();
-  const racha = rachaDe(stats.dias_activos.map((d) => d.dia), hoy);
-  const objetivos = objetivosDe(stats.totales, racha.mejor);
   const pendientes = relaciones.filter((r) => r.estado === "nueva");
-  const activas = relaciones.filter((r) => r.estado !== "archivada");
   const vencidas = relaciones
     .filter((r) => r.estado === "clasificada" && r.proximo_recordatorio && r.proximo_recordatorio <= hoy)
     .sort((a, b) => a.proximo_recordatorio!.localeCompare(b.proximo_recordatorio!));
-  const hitosGenerales = hitos.filter((h) => h.ambito === "general").slice(0, 4);
+  const abiertos = hitos.filter((h) => h.ambito === "general" || h.abierto_por === user.id);
+  const totales = abiertos.reduce(
+    (t, h) => {
+      const r = resumen.get(h.id);
+      return { total: t.total + (r?.total ?? 0), contactados: t.contactados + (r?.contactados ?? 0) };
+    },
+    { total: 0, contactados: 0 },
+  );
+  const porContactar = totales.total - totales.contactados;
   const nombre = user.name.split(" ")[0];
   const minutos = Math.max(1, Math.round(pendientes.length / 4));
+  const accesos = [
+    ...NAV_ITEMS.filter((i) => ["/agenda", "/contactos", "/hitos"].includes(i.href)),
+    { href: "/contactos/nuevo", label: "Añadir contacto", desc: "Alguien que conociste fuera del calendario: una comida, un evento…", icon: "plus" as const },
+    ...NAV_ITEMS.filter((i) => i.href === "/analiticas"),
+  ];
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">Hola, {nombre}</h1>
-        <p className="text-sm text-text-muted">Que ningún contacto quede olvidado.</p>
-      </div>
-
-      <ResumenActividad
-        racha={racha.actual}
-        mejorRacha={racha.mejor}
-        posicion={posicion.posicion}
-        totalEquipo={posicion.total}
-        objetivos={objetivos}
-      />
-
-      {pendientes.length > 0 ? (
-        <Link
-          href="/agenda?porClasificar=1"
-          className="fx-lift flex items-center gap-4 rounded-lg border-2 border-icam-gold bg-card p-4 shadow-sm sm:p-5"
-        >
-          <span className="flex h-12 w-12 shrink-0 animate-pulse-gold items-center justify-center rounded-full bg-icam-gold text-white [animation-duration:2.4s] [animation-iteration-count:infinite]">
-            <Icon name="tag" className="h-6 w-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-text-primary">
-              Tienes {pendientes.length} contacto{pendientes.length === 1 ? "" : "s"} por clasificar
-            </span>
-            <span className="block text-sm text-text-muted">
-              Unos {minutos} minuto{minutos === 1 ? "" : "s"} en la Agenda · {pendientes.length} punto{pendientes.length === 1 ? "" : "s"} para el bono
-            </span>
-          </span>
-          <Icon name="chevronRight" className="h-5 w-5 shrink-0 text-icam-gold" />
+    <div>
+      <header className="fx-rise flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-3">
+          <p className="rotulo rotulo-marca first-letter:uppercase">{FECHA.format(new Date(`${hoy}T12:00:00Z`))}</p>
+          <h1 className="titular titular-hero">
+            Hola, <em>{nombre}</em>
+          </h1>
+        </div>
+        <Link href="/agenda" className={btn.primary}>
+          <Icon name="calendar" className="h-4 w-4" /> Abrir mi agenda
         </Link>
-      ) : null}
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KPICard title="Contactos" value={activas.length} subtitle={`${relaciones.length - activas.length} archivados`} />
-        <KPICard title="Por clasificar" value={pendientes.length} subtitle="en la bandeja" highlight={pendientes.length > 0} />
-        <KPICard title="Recordatorios" value={vencidas.length} subtitle="vencidos" />
-        <KPICard
-          title="Puntos"
-          value={puntos.total}
-          subtitle={`${puntos.haciaSiguiente}/${puntos.porBono} para el próximo bono`}
-          highlight
-        />
+      <div className="mt-8">
+        <HowItWorks id="inicio" title="Así funciona ImparComm" steps={PASOS} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section>
-          <SectionTitle>Recordatorios vencidos</SectionTitle>
-          {vencidas.length === 0 ? (
-            <EmptyState title="Todo al día">
-              Aquí aparecerán las personas con las que hace tiempo que no te reúnes según el plazo de sus etiquetas.
-            </EmptyState>
-          ) : (
-            <ul className={`${card} divide-y divide-subtle/60`}>
-              {vencidas.slice(0, 8).map((r) => (
-                <li key={r.id}>
-                  <Link
-                    href={`/contactos/${r.persona.id}`}
-                    className="flex min-h-14 items-center gap-3 px-4 py-3 transition hover:bg-page"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-text-primary">{r.persona.nombre}</span>
-                      <span className="block truncate text-xs text-text-muted">
-                        {r.persona.empresa?.nombre ?? "Sin empresa"} · última reunión {fmtFecha(r.ultima_reunion ?? r.created_at)}
-                      </span>
-                    </span>
-                    <Badge tone="red">hace {diasDesde(r.proximo_recordatorio!)} d</Badge>
+      <Seccion id="hoy" title="Hoy" description="Lo que tienes pendiente y cómo resolverlo con un clic.">
+        <div className="grid gap-4 md:grid-cols-3 lg:gap-6">
+          <div className="fx-rise" style={{ "--i": 1 } as React.CSSProperties}>
+            <StatusCard
+              tone={pendientes.length > 0 ? "night" : "paper"}
+              icon="tag"
+              title="Contactos por clasificar"
+              status={
+                pendientes.length > 0 ? (
+                  <>
+                    <b>{pendientes.length}</b> {plural(pendientes.length, "persona nueva", "personas nuevas")}
+                  </>
+                ) : (
+                  "Todo clasificado"
+                )
+              }
+              detail={
+                pendientes.length > 0
+                  ? `Ponles una etiqueta o archívalas. Unos ${minutos} ${plural(minutos, "minuto", "minutos")}.`
+                  : "Cuando te reúnas con alguien nuevo, aparecerá aquí."
+              }
+              actions={
+                pendientes.length > 0 ? (
+                  <Link href="/agenda?porClasificar=1" className={`${btn.gold} w-full`}>
+                    Clasificar ahora
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                ) : (
+                  <Link href="/agenda" className={`${btn.secondary} w-full`}>
+                    Ver la agenda
+                  </Link>
+                )
+              }
+            />
+          </div>
 
-        <section className="space-y-5">
-          <div>
-            <SectionTitle aside={<Link href="/hitos" className="text-xs font-medium text-icam-900 hover:underline">Ver todos</Link>}>
-              Hitos generales
-            </SectionTitle>
-            {hitosGenerales.length === 0 ? (
-              <EmptyState title="Sin hitos abiertos" action={<Link href="/hitos/nuevo" className={btn.secondary}>Abrir hito</Link>} />
-            ) : (
-              <ul className={`${card} divide-y divide-subtle/60`}>
-                {hitosGenerales.map((h, i) => {
-                  const r = resumen.get(h.id) ?? { total: 0, contactados: 0, nombres: [] };
-                  const pct = r.total ? r.contactados / r.total : 0;
-                  return (
-                    <Reveal as="li" key={h.id} index={i}>
-                      <Link href={`/hitos/${h.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-page">
-                        <ProgressRing value={pct} size={36} stroke={4} color={pct === 1 ? "#3E9A55" : "#B89660"} label={`${r.contactados} de ${r.total}`} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-text-primary">{h.nombre}</span>
-                          <span className="block text-xs text-text-muted">{r.total ? `${r.contactados}/${r.total} contactados` : "Sin invitados"}</span>
+          <div className="fx-rise" style={{ "--i": 2 } as React.CSSProperties}>
+            <StatusCard
+              tone="linen"
+              icon="clock"
+              title="Toca volver a verse"
+              status={
+                vencidas.length > 0 ? (
+                  <>
+                    <b>{vencidas.length}</b> {plural(vencidas.length, "persona", "personas")}
+                  </>
+                ) : (
+                  "Todo al día"
+                )
+              }
+              detail={
+                vencidas.length > 0
+                  ? "Hace tiempo que no os reunís, según el plazo de sus etiquetas."
+                  : "Aquí verás a quién hace tiempo que no ves."
+              }
+              actions={
+                <Link href="/contactos" className={`${vencidas.length > 0 ? btn.primary : btn.secondary} w-full`}>
+                  Ver mis contactos
+                </Link>
+              }
+            >
+              {vencidas.length > 0 ? (
+                <ul className="divide-y divide-ink/10 border-y border-ink/10 text-sm">
+                  {vencidas.slice(0, 3).map((r) => (
+                    <li key={r.id}>
+                      <Link href={`/contactos/${r.persona.id}`} className="flex min-h-11 items-center justify-between gap-2 py-1.5 hover:text-icam-900">
+                        <span className="min-w-0">
+                          <span className="block truncate font-bold text-ink">{r.persona.nombre}</span>
+                          <span className="block truncate text-[13px] text-text-muted">{r.persona.empresa?.nombre ?? "Sin empresa"}</span>
                         </span>
-                        <AvatarStack nombres={r.nombres} total={r.total} max={3} />
+                        <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-icam-gold" />
                       </Link>
-                    </Reveal>
-                  );
-                })}
-              </ul>
-            )}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </StatusCard>
           </div>
 
-          <div className={`${card} p-4`}>
-            <SectionTitle>Bonos</SectionTitle>
-            <div className="flex items-center gap-3">
-              <ProgressBar value={puntos.haciaSiguiente / puntos.porBono} className="h-3 flex-1" label="Progreso hacia el próximo bono" />
-            </div>
-            <p className="mt-2 text-sm text-text-muted">
-              {puntos.porBono - puntos.haciaSiguiente} puntos para un bono de {puntos.importeBono} € · {puntos.bonos.length} conseguido
-              {puntos.bonos.length === 1 ? "" : "s"}
-            </p>
+          <div className="fx-rise" style={{ "--i": 3 } as React.CSSProperties}>
+            <StatusCard
+              icon="flag"
+              title="Hitos abiertos"
+              status={
+                abiertos.length > 0 ? (
+                  <>
+                    <b>{abiertos.length}</b> {plural(abiertos.length, "hito", "hitos")}
+                  </>
+                ) : (
+                  "Ningún hito abierto"
+                )
+              }
+              detail={
+                abiertos.length === 0
+                  ? "Un hito es un momento de Impar al que invitar a tus contactos."
+                  : totales.total === 0
+                    ? "Aún no has invitado a nadie."
+                    : porContactar > 0
+                      ? `${porContactar} ${plural(porContactar, "invitado", "invitados")} por contactar de ${totales.total}.`
+                      : `Los ${totales.total} invitados están contactados.`
+              }
+              actions={
+                <Link href="/hitos" className={`${btn.secondary} w-full`}>
+                  Ver los hitos
+                </Link>
+              }
+            />
           </div>
-        </section>
-      </div>
+        </div>
+      </Seccion>
+
+      <Seccion id="accesos" title="¿Qué quieres " em="hacer?">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {accesos.map((a) => (
+            <li key={a.href}>
+              <Link href={a.href} className={`${card} fx-lift group flex h-full items-start gap-3.5 p-4 sm:p-5`}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-linen text-icam-900" aria-hidden="true">
+                  <Icon name={a.icon} className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-serif text-lg leading-tight text-ink">{a.label}</span>
+                  <span className="mt-1 block text-[13px] leading-snug text-text-muted">{a.desc}</span>
+                </span>
+                <Icon name="chevronRight" className="mt-1 h-4 w-4 shrink-0 text-icam-gold transition group-hover:translate-x-1" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 text-[13px] text-text-muted">
+          ¿Buscas tu racha, tus objetivos o tus puntos?{" "}
+          <Link href="/analiticas" className={enlace}>
+            Están en Analíticas
+          </Link>
+          .
+        </p>
+      </Seccion>
     </div>
   );
 }

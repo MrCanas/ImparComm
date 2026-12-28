@@ -1,4 +1,4 @@
-const PALETA = ["#1E2A56", "#B89660", "#2B3668", "#7d6235", "#4A5A8C", "#A0824F", "#5B6B9A"];
+const PALETA = ["#1C2E69", "#9B7F57", "#16255A", "#7F6746", "#4A5A8C", "#7F6746", "#5B6B9A"];
 
 function color(nombre: string): string {
   let h = 0;
@@ -14,7 +14,7 @@ export function iniciales(nombre: string): string {
 export function Avatar({ nombre, size = "h-8 w-8 text-[11px]", className = "" }: { nombre: string; size?: string; className?: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-card ${size} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-card ${size} ${className}`}
       style={{ background: color(nombre) }}
       title={nombre}
       aria-hidden="true"
@@ -35,7 +35,7 @@ export function AvatarStack({ nombres, total, max = 5 }: { nombres: string[]; to
         <Avatar key={`${n}-${i}`} nombre={n} className={`${i > 0 ? "-ml-2" : ""} transition-transform group-hover:translate-x-[var(--s)]`} />
       ))}
       {resto > 0 ? (
-        <span className="-ml-2 inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-subtle px-1.5 text-[11px] font-semibold text-text-muted ring-2 ring-card">
+        <span className="-ml-2 inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-linen px-1.5 text-[11px] font-bold text-text-muted ring-2 ring-card">
           +{resto}
         </span>
       ) : null}

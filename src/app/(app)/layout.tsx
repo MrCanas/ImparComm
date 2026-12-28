@@ -1,23 +1,19 @@
 import { redirect } from "next/navigation";
 
 import { FxProvider } from "@/components/fx/FxProvider";
-import { AddFab } from "@/components/layout/AddFab";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { getCurrentUser, haySesionFirmada } from "@/lib/auth/currentUser";
 import { getCrm } from "@/lib/db/server";
-import { hoyMadrid } from "@/lib/format";
 import { getCabecera } from "@/modules/crm/data";
-import { rachaDe } from "@/modules/crm/gamificacion";
 
-/** Pendientes por clasificar y racha, en un solo RPC (antes eran dos consultas y la racha traía filas sueltas). */
-async function cabecera(): Promise<{ pendientes: number; racha: number }> {
+/** Contactos por clasificar, para el contador de la Agenda en el menú. */
+async function pendientesPorClasificar(): Promise<number> {
   try {
     const { db } = await getCrm();
-    const c = await getCabecera(db);
-    return { pendientes: c.pendientes, racha: rachaDe(c.dias_activos, hoyMadrid()).actual };
+    return (await getCabecera(db)).pendientes;
   } catch {
-    return { pendientes: 0, racha: 0 };
+    return 0;
   }
 }
 
@@ -27,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // proxy devolvería /login → / y la app / → /login sin fin.
   if (!user) redirect((await haySesionFirmada()) ? "/login?motivo=sesion" : "/login");
 
-  const { pendientes, racha } = await cabecera();
+  const pendientes = await pendientesPorClasificar();
   const shellUser = {
     name: user.name,
     email: user.email,
@@ -37,17 +33,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <FxProvider>
-    <div className="flex min-h-dvh flex-col bg-page">
-      <AppHeader user={shellUser} pendientes={pendientes} racha={racha} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-28 sm:px-4 lg:px-6 lg:pt-6 lg:pb-10">
-        {children}
-      </main>
-      <AddFab />
-      <BottomNav pendientes={pendientes} />
-      <footer className="hidden lg:block bg-icam-900 text-white/55 text-sm px-8 py-3">
-        ImparComm · Impar Capital · Uso interno y confidencial.
-      </footer>
-    </div>
+      <div className="con-textura flex min-h-dvh flex-col">
+        <AppHeader user={shellUser} pendientes={pendientes} />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-10 lg:pb-16">
+          {children}
+        </main>
+        <footer className="mx-auto hidden w-full max-w-6xl px-8 pb-10 lg:block">
+          <div className="mb-3 h-px w-8 bg-icam-gold" />
+          <p className="rotulo">Impar Capital · ImparComm · Uso interno y confidencial</p>
+        </footer>
+        <BottomNav pendientes={pendientes} />
+      </div>
     </FxProvider>
   );
 }

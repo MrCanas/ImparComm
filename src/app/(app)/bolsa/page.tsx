@@ -17,8 +17,10 @@ export default async function BolsaPage() {
   return (
     <>
       <PageHeader
-        title="Bolsa común"
-        subtitle="Contactos de empleados que ya no están en Impar. Rescátalos antes de que se enfríen: al adoptarlos pasan a tu bandeja como nuevos."
+        eyebrow="Bolsa común"
+        title="Contactos sin"
+        em="dueño"
+        subtitle="Son de personas que ya no están en Impar. Si conoces a alguien, pulsa «Adoptar»: pasa a tus contactos como nuevo, listo para clasificar."
       />
       <BolsaComun items={items} stats={stats} hoy={hoyMadrid()} />
     </>

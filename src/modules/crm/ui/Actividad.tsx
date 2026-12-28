@@ -78,12 +78,12 @@ export function ResumenActividad({
       valor: conseguidos,
       titulo: `de ${objetivos.length} objetivos`,
       sub: "Ver objetivos",
-      href: "/analiticas",
+      href: "#objetivos",
     },
   ];
 
   return (
-    <section className="grid grid-cols-3 overflow-hidden rounded-lg bg-icam-900 text-white shadow-sm">
+    <section className="grid grid-cols-3 overflow-hidden rounded-lg bg-icam-900 text-cream shadow-card">
       {celdas.map((c, i) => {
         const contenido = (
           <>
@@ -91,9 +91,9 @@ export function ResumenActividad({
               <Icon name={c.icon} className={`h-[18px] w-[18px] ${c.vivo ? "animate-flame" : ""}`} />
             </span>
             <span className="min-w-0">
-              <span className="block text-xl font-semibold leading-tight sm:text-2xl">
+              <span className="block font-serif text-2xl leading-tight sm:text-3xl">
                 <AnimatedNumber value={c.valor} prefix={c.prefijo} />
-                <span className="ml-1 text-xs font-normal text-white/70 sm:text-sm">{c.titulo}</span>
+                <span className="ml-1.5 font-sans text-xs font-normal text-cream/75 sm:text-sm">{c.titulo}</span>
               </span>
               <span className="block truncate text-[11px] text-white/55">{c.sub}</span>
             </span>
@@ -127,20 +127,20 @@ export function ListaObjetivos({ objetivos }: { objetivos: Objetivo[] }) {
         >
           <span
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-              o.conseguido ? "bg-icam-gold text-white" : "bg-subtle text-text-muted"
+              o.conseguido ? "bg-icam-gold text-white" : "bg-linen text-text-muted"
             }`}
           >
             <Icon name={o.conseguido ? "check" : o.icon} className="h-4 w-4" strokeWidth={o.conseguido ? 2.4 : 1.8} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
-              <span className={`truncate text-sm font-medium ${o.conseguido ? "text-text-primary" : "text-text-body"}`}>{o.nombre}</span>
+              <span className={`truncate text-sm font-bold ${o.conseguido ? "text-text-primary" : "text-text-body"}`}>{o.nombre}</span>
               <span className="shrink-0 text-xs tabular-nums text-text-muted">
                 {o.valor}/{o.meta}
               </span>
             </span>
             <span className="block truncate text-xs text-text-muted">{o.descripcion}</span>
-            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-subtle">
+            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-linen">
               <motion.span
                 className={`block h-full rounded-full ${o.conseguido ? "bg-icam-gold" : "bg-icam-900/60"}`}
                 initial={{ width: 0 }}

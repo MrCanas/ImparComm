@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { NAV_ITEMS, isActive } from "@/components/layout/nav";
+import { isActive, visibles } from "@/components/layout/nav";
 import type { ShellUser } from "@/components/layout/types";
 import { Icon } from "@/components/ui/Icon";
 
@@ -16,100 +16,136 @@ export function initials(name: string, email: string): string {
   return `${first}${second}`.toUpperCase();
 }
 
+function useScrolled(umbral = 8) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > umbral);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [umbral]);
+  return scrolled;
+}
+
 /**
- * Cabecera con el look de icam: barra navy de 56px con el logo y, en escritorio,
- * una segunda fila de navegación horizontal con subrayado dorado.
- * En móvil la navegación vive en la barra inferior (BottomNav).
+ * Cabecera con el aspecto de Impar Team: clara, sobre la textura, y velada al
+ * hacer scroll. En escritorio lleva lo de uso diario (Inicio, Agenda,
+ * Contactos, Hitos) y agrupa el resto en «Más». En móvil la navegación vive
+ * en el dock inferior (BottomNav).
  */
-export function AppHeader({ user, pendientes, racha }: { user: ShellUser; pendientes: number; racha: number }) {
+export function AppHeader({ user, pendientes }: { user: ShellUser; pendientes: number }) {
   const pathname = usePathname();
-  const items = NAV_ITEMS.filter(
-    (i) => !i.requires || (i.requires === "admin" ? user.isAdmin : user.canSeeBolsa),
-  );
+  const scrolled = useScrolled();
+  const items = visibles(user);
+  const principales = items.filter((i) => !i.mobileInMore);
+  const secundarios = items.filter((i) => i.mobileInMore);
+  const masActivo = secundarios.some((i) => isActive(pathname, i.href));
 
   return (
-    <header className="sticky top-0 z-40 bg-icam-900 shrink-0 flex flex-col border-b border-white/10 pt-safe">
-      <div className="h-14 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 min-w-0">
-        <Link href="/" className="flex items-center gap-3 min-w-0" aria-label="Inicio">
-          <Image
-            src="/IMPAR_CAPITAL_white.png"
-            alt="Impar Capital"
-            width={180}
-            height={32}
-            className="h-6 sm:h-7 w-auto max-w-[130px] sm:max-w-[180px] object-contain object-left mix-blend-lighten"
-            priority
-          />
-          <span className="hidden sm:inline h-5 w-px bg-white/20" aria-hidden="true" />
-          <span className="text-sm font-semibold tracking-wide text-icam-gold">ImparComm</span>
+    <header
+      className={`sticky top-0 z-40 shrink-0 border-b pt-safe transition-colors duration-200 ${
+        scrolled ? "border-ink/12 bg-page/85 backdrop-blur-md backdrop-saturate-150" : "border-transparent"
+      }`}
+    >
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4 sm:px-6 lg:h-16 lg:gap-10 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="ImparComm · Inicio">
+          <Image src="/marca/logo-impar-ink.png" alt="Impar Capital" width={1792} height={619} className="h-[22px] w-auto lg:h-[26px]" priority />
+          <span className="hidden h-4 w-px bg-icam-gold sm:block" aria-hidden="true" />
+          <span className="hidden text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted sm:block">Comm</span>
         </Link>
 
-        <div className="flex items-center gap-1">
-          <RachaChip racha={racha} />
-          <UserMenu user={user} />
-        </div>
-      </div>
-
-      <nav
-        className="hidden lg:flex px-8 pt-1 flex-wrap items-center justify-center gap-x-6 gap-y-1"
-        aria-label="Navegación principal"
-      >
-        {items.map((item) => {
-          const active = isActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`pb-2 text-sm font-medium transition inline-flex items-center gap-1.5 ${
-                active
-                  ? "text-white border-b-[3px] border-icam-gold"
-                  : "text-white/60 hover:text-white/90 border-b-[3px] border-transparent"
-              }`}
-            >
+        <nav className="hidden items-center gap-7 lg:flex" aria-label="Navegación principal">
+          {principales.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={isActive(pathname, item.href) ? "page" : undefined} className="nav-enlace gap-2">
               {item.label}
               {item.href === "/agenda" && pendientes > 0 ? (
-                <span className="rounded-full bg-icam-gold px-1.5 text-[11px] font-semibold text-white">
-                  {pendientes}
+                <span
+                  className="rounded-full bg-icam-gold px-1.5 text-[10px] font-bold leading-4 tracking-normal text-white"
+                  title={`${pendientes} por clasificar`}
+                >
+                  {pendientes > 99 ? "99+" : pendientes}
                 </span>
               ) : null}
             </Link>
-          );
-        })}
-      </nav>
+          ))}
+          {secundarios.length > 0 ? (
+            <Desplegable
+              etiqueta="Más secciones"
+              boton={(abierto) => (
+                <span className="nav-enlace gap-1.5" aria-current={masActivo ? "page" : undefined}>
+                  Más
+                  <Icon name="chevronRight" className={`h-3.5 w-3.5 transition ${abierto ? "-rotate-90" : "rotate-90"}`} />
+                </span>
+              )}
+              alineado="left"
+            >
+              {(cerrar) =>
+                secundarios.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    role="menuitem"
+                    onClick={cerrar}
+                    aria-current={isActive(pathname, item.href) ? "page" : undefined}
+                    className="flex items-start gap-3 px-4 py-3 transition hover:bg-linen aria-[current=page]:bg-linen"
+                  >
+                    <Icon name={item.icon} className="mt-0.5 h-5 w-5 shrink-0 text-icam-gold" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-bold text-ink">{item.label}</span>
+                      <span className="block text-[13px] leading-snug text-text-muted">{item.desc}</span>
+                    </span>
+                  </Link>
+                ))
+              }
+            </Desplegable>
+          ) : null}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <Desplegable
+            etiqueta="Menú de usuario"
+            boton={() => (
+              <span className="flex h-11 w-11 items-center justify-center">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-icam-900 text-[11px] font-bold tracking-[0.06em] text-cream ring-1 ring-icam-gold/40">
+                  {initials(user.name, user.email)}
+                </span>
+              </span>
+            )}
+            alineado="right"
+          >
+            {() => (
+              <>
+                <div className="border-b border-ink/10 px-4 pb-3 pt-2">
+                  <p className="truncate text-sm font-bold text-ink">{user.name}</p>
+                  <p className="truncate text-[13px] text-text-muted">{user.email}</p>
+                </div>
+                <form action="/api/auth/logout" method="post">
+                  <button type="submit" role="menuitem" className="flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm text-text-body transition hover:bg-linen">
+                    <Icon name="logout" className="h-4 w-4 text-icam-gold" />
+                    Cerrar sesión
+                  </button>
+                </form>
+              </>
+            )}
+          </Desplegable>
+        </div>
+      </div>
     </header>
   );
 }
 
-/** Racha de días con actividad: da un pequeño salto cuando crece. */
-function RachaChip({ racha }: { racha: number }) {
-  const ref = useRef<HTMLAnchorElement>(null);
-  const previo = useRef(racha);
-  useEffect(() => {
-    if (racha > previo.current && ref.current) {
-      ref.current.classList.remove("animate-pop");
-      void ref.current.offsetWidth;
-      ref.current.classList.add("animate-pop");
-    }
-    previo.current = racha;
-  }, [racha]);
-  return (
-    <Link
-      ref={ref}
-      href="/analiticas"
-      title="Días seguidos con actividad"
-      aria-label={`Racha de ${racha} ${racha === 1 ? "día" : "días"}`}
-      className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-        racha > 0 ? "bg-icam-gold/20 text-icam-gold hover:bg-icam-gold/30" : "bg-white/10 text-white/60 hover:bg-white/20"
-      }`}
-    >
-      <Icon name="fire" className={`h-4 w-4 ${racha > 0 ? "animate-flame" : ""}`} />
-      <span className="tabular-nums">{racha}</span>
-      <span className="hidden font-normal sm:inline">{racha === 1 ? "día" : "días"}</span>
-    </Link>
-  );
-}
-
-function UserMenu({ user }: { user: ShellUser }) {
+/** Menú desplegable: se cierra con Escape, al pulsar fuera o al elegir. */
+function Desplegable({
+  etiqueta,
+  boton,
+  alineado,
+  children,
+}: {
+  etiqueta: string;
+  boton: (abierto: boolean) => ReactNode;
+  alineado: "left" | "right";
+  children: (cerrar: () => void) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -131,36 +167,15 @@ function UserMenu({ user }: { user: ShellUser }) {
 
   return (
     <div ref={ref} className="relative shrink-0">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Menú de usuario"
-        className="flex h-11 w-11 items-center justify-center rounded-full"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-xs font-medium text-white transition hover:bg-white/20">
-          {initials(user.name, user.email)}
-        </span>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={etiqueta} className="rounded-[3px]" onClick={() => setOpen((v) => !v)}>
+        {boton(open)}
       </button>
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-1 w-60 rounded-md border border-subtle/50 bg-card py-1 shadow-lg"
+          className={`absolute top-full z-50 w-72 overflow-hidden rounded-lg border border-ink/10 bg-card py-1 shadow-sheet ${alineado === "right" ? "right-0 mt-1" : "left-0 -mt-3"}`}
         >
-          <div className="border-b border-subtle/40 px-3 pb-2 pt-1">
-            <p className="truncate text-sm font-medium text-text-primary">{user.name}</p>
-            <p className="truncate text-xs text-text-muted">{user.email}</p>
-          </div>
-          <form action="/api/auth/logout" method="post">
-            <button
-              type="submit"
-              role="menuitem"
-              className="block w-full min-h-11 px-3 py-2 text-left text-sm text-text-body hover:bg-page transition"
-            >
-              Cerrar sesión
-            </button>
-          </form>
+          {children(() => setOpen(false))}
         </div>
       ) : null}
     </div>

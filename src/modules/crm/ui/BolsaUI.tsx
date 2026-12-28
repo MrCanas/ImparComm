@@ -20,11 +20,11 @@ import { TRAMOS_ANTIGUEDAD, tramoAntiguedad } from "@/modules/crm/gamificacion";
 export type { BolsaItem };
 
 const TONO_TRAMO: Record<string, string> = {
-  "< 3 meses": "bg-emerald-50 text-emerald-700",
-  "3-6 meses": "bg-icam-gold/15 text-[#7d6235]",
-  "6-12 meses": "bg-orange-50 text-orange-700",
-  "> 12 meses": "bg-red-50 text-red-700",
-  "Sin reunión": "bg-subtle text-text-muted",
+  "< 3 meses": "bg-ok-soft text-ok",
+  "3-6 meses": "bg-icam-gold/15 text-icam-gold-hover",
+  "6-12 meses": "bg-icam-gold/15 text-icam-gold-hover",
+  "> 12 meses": "bg-danger-soft text-danger",
+  "Sin reunión": "bg-linen text-text-muted",
 };
 
 export function BolsaComun({ items, stats, hoy }: { items: BolsaItem[]; stats: StatsBolsa; hoy: string }) {
@@ -86,8 +86,8 @@ export function BolsaComun({ items, stats, hoy }: { items: BolsaItem[]; stats: S
               <Icon name={k.icon} className="h-5 w-5" />
             </span>
             <span>
-              <span className="block text-xs font-medium uppercase tracking-wider text-text-muted">{k.t}</span>
-              <span className="block text-2xl font-semibold text-text-primary">
+              <span className="block rotulo">{k.t}</span>
+              <span className="block text-2xl font-bold text-text-primary">
                 <AnimatedNumber value={k.n} />
               </span>
               <span className="block text-xs text-text-muted">{k.sub}</span>
@@ -113,7 +113,7 @@ export function BolsaComun({ items, stats, hoy }: { items: BolsaItem[]; stats: S
         </div>
       ) : null}
 
-      {error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
 
       {lista.length === 0 ? (
         <EmptyState title="La bolsa común está vacía">Cuando un empleado cause baja, sus contactos aparecerán aquí.</EmptyState>
@@ -154,7 +154,7 @@ export function BolsaComun({ items, stats, hoy }: { items: BolsaItem[]; stats: S
                     <div className="flex items-start gap-3">
                       <Avatar nombre={i.persona_nombre} size="h-10 w-10 text-xs" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-text-primary">{i.persona_nombre}</span>
+                        <span className="block truncate font-bold text-text-primary">{i.persona_nombre}</span>
                         <span className="block truncate text-xs text-text-muted">{[i.empresa, i.persona_email].filter(Boolean).join(" · ") || "—"}</span>
                         <span className="mt-1 block text-xs text-text-muted">
                           de {i.empleado_nombre} · última reunión {fmtFecha(i.ultima_reunion)}
@@ -162,7 +162,7 @@ export function BolsaComun({ items, stats, hoy }: { items: BolsaItem[]; stats: S
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TONO_TRAMO[t]}`}>{t}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${TONO_TRAMO[t]}`}>{t}</span>
                       <button
                         type="button"
                         className={`${btn.primary} min-h-10`}
@@ -191,8 +191,8 @@ function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => v
       onClick={onClick}
       whileTap={{ scale: 0.94 }}
       aria-pressed={activo}
-      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition ${
-        activo ? "border-icam-900 bg-icam-900 text-white" : "border-subtle bg-card text-text-primary hover:border-icam-900"
+      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-bold transition ${
+        activo ? "border-icam-900 bg-icam-900 text-white" : "border-ink/15 bg-card text-text-primary hover:border-icam-900"
       }`}
     >
       {children}
