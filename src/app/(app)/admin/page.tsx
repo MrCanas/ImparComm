@@ -6,7 +6,8 @@ import { Segmented } from "@/components/ui/Segmented";
 import { getCrm } from "@/lib/db/server";
 import { flags } from "@/lib/flags";
 import { getGraphRoles } from "@/lib/graph/client";
-import { listEtiquetas, nombresEmpleados } from "@/modules/crm/data";
+import { listEquipos, listEtiquetas, nombresEmpleados } from "@/modules/crm/data";
+import { EquiposAdmin } from "@/modules/crm/ui/EquiposUI";
 import {
   BonosAdmin,
   ConfigAdmin,
@@ -21,6 +22,7 @@ export const metadata = { title: "Administración" };
 
 const TABS = [
   { key: "equipo", label: "Equipo", ayuda: "Cuántos contactos lleva cada persona y cómo los tiene." },
+  { key: "equipos", label: "Equipos", ayuda: "Grupos de personas que comparten calendario y contactos entre sí. Cada miembro decide después qué comparte, en «Mis equipos»." },
   { key: "etiquetas", label: "Etiquetas", ayuda: "Las etiquetas que usa todo el equipo, cada cuánto toca volver a verse y los parámetros generales." },
   { key: "bonos", label: "Bonos", ayuda: "Los bonos conseguidos por puntos y si ya están pagados." },
   { key: "permisos", label: "Permisos", ayuda: "Quién administra ImparComm y quién ve la bolsa común." },
@@ -48,6 +50,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <ResumenEquipo filas={(data ?? []) as ResumenEmpleado[]} />
       </>
     );
+  }
+
+  if (tab === "equipos") {
+    contenido = <EquiposAdmin equipos={await listEquipos(db)} />;
   }
 
   if (tab === "etiquetas") {

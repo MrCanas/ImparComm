@@ -11,7 +11,7 @@ import { btn, card, input } from "@/components/ui/styles";
 import { fmtFechaCorta, hoyMadrid } from "@/lib/format";
 import type { Etiqueta, Relacion } from "@/modules/crm/types";
 
-type Filtro = "activos" | "nueva" | "clasificada" | "archivada" | "vencidos";
+type Filtro = "activos" | "nueva" | "clasificada" | "archivada" | "vencidos" | "equipo";
 
 const FILTROS: { key: Filtro; label: string }[] = [
   { key: "activos", label: "Todos" },
@@ -25,25 +25,34 @@ function normalizar(s: string): string {
   return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
-export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[]; etiquetas: Etiqueta[] }) {
+export function ContactList({
+  relaciones,
+  etiquetas,
+  compartidos = [],
+}: {
+  relaciones: Relacion[];
+  etiquetas: Etiqueta[];
+  /** Contactos que comparten los compañeros de equipo (no están entre los propios). */
+  compartidos?: Relacion[];
+}) {
   const [q, setQ] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("activos");
   const [etiqueta, setEtiqueta] = useState("");
   const hoy = hoyMadrid();
 
   const conteo = useMemo(() => {
-    const c: Record<Filtro, number> = { activos: 0, nueva: 0, clasificada: 0, archivada: 0, vencidos: 0 };
+    const c: Record<Filtro, number> = { activos: 0, nueva: 0, clasificada: 0, archivada: 0, vencidos: 0, equipo: compartidos.length };
     for (const r of relaciones) {
       c[r.estado] += 1;
       if (r.estado !== "archivada") c.activos += 1;
       if (r.estado === "clasificada" && r.proximo_recordatorio && r.proximo_recordatorio <= hoy) c.vencidos += 1;
     }
     return c;
-  }, [relaciones, hoy]);
+  }, [relaciones, compartidos, hoy]);
 
   const visibles = useMemo(() => {
     const term = normalizar(q.trim());
-    return relaciones.filter((r) => {
+    return (filtro === "equipo" ? compartidos : relaciones).filter((r) => {
       if (filtro === "activos" && r.estado === "archivada") return false;
       if (filtro === "vencidos" && !(r.estado === "clasificada" && r.proximo_recordatorio && r.proximo_recordatorio <= hoy)) return false;
       if ((filtro === "nueva" || filtro === "clasificada" || filtro === "archivada") && r.estado !== filtro) return false;
@@ -52,9 +61,9 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
       const p = r.persona;
       return normalizar([p.nombre, p.email, p.empresa?.nombre, p.cargo, p.telefono].filter(Boolean).join(" ")).includes(term);
     });
-  }, [relaciones, q, filtro, etiqueta, hoy]);
+  }, [relaciones, compartidos, q, filtro, etiqueta, hoy]);
 
-  if (relaciones.length === 0) {
+  if (relaciones.length === 0 && compartidos.length === 0) {
     return (
       <EmptyState
         title="Aún no tienes contactos"
@@ -81,7 +90,7 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
       </label>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Segmented label="Qué contactos ver" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ ...f, count: conteo[f.key] }))} />
+        <Segmented label="Qué contactos ver" value={filtro} onChange={setFiltro} options={[...FILTROS, ...(compartidos.length > 0 ? [{ key: "equipo" as const, label: "De mi equipo" }] : [])].map((f) => ({ ...f, count: conteo[f.key] }))} />
         <select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} className={`${input} min-h-10 lg:w-60`} aria-label="Filtrar por etiqueta">
           <option value="">Todas las etiquetas</option>
           {etiquetas.map((e) => (
@@ -92,6 +101,12 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
           ))}
         </select>
       </div>
+
+      {filtro === "equipo" ? (
+        <p className="text-[13px] text-text-muted">
+          Contactos que tus compañeros de equipo comparten contigo. Puedes abrirlos, ver sus reuniones y notas, y ponerles etiquetas y notas.
+        </p>
+      ) : null}
 
       {visibles.length === 0 ? (
         <EmptyState title="No hay nadie con ese filtro">Prueba a buscar otro nombre o a elegir «Todos».</EmptyState>
@@ -106,7 +121,9 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="truncate font-bold text-text-primary">{r.persona.nombre}</span>
-                      {r.estado !== "clasificada" ? (
+                      {r.de ? (
+                        <Badge tone="outline">De {r.de}</Badge>
+                      ) : r.estado !== "clasificada" ? (
                         <Badge tone={ESTADO_RELACION[r.estado].tone}>{ESTADO_RELACION[r.estado].label}</Badge>
                       ) : null}
                     </span>
@@ -136,7 +153,7 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
                   <th className="px-4 py-3 font-bold">Persona</th>
                   <th className="px-4 py-3 font-bold">Empresa</th>
                   <th className="px-4 py-3 font-bold">Etiquetas</th>
-                  <th className="px-4 py-3 font-bold">Estado</th>
+                  <th className="px-4 py-3 font-bold">{filtro === "equipo" ? "De quién es" : "Estado"}</th>
                   <th className="px-4 py-3 font-bold">Volver a verse</th>
                 </tr>
               </thead>
@@ -163,7 +180,7 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge tone={ESTADO_RELACION[r.estado].tone}>{ESTADO_RELACION[r.estado].label}</Badge>
+                        {r.de ? <Badge tone="outline">{r.de}</Badge> : <Badge tone={ESTADO_RELACION[r.estado].tone}>{ESTADO_RELACION[r.estado].label}</Badge>}
                       </td>
                       <td className={`px-4 py-3 ${vencido ? "font-bold text-danger" : "text-text-muted"}`}>
                         {r.proximo_recordatorio ? fmtFechaCorta(r.proximo_recordatorio) : "—"}

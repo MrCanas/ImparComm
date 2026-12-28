@@ -4,15 +4,20 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { btn, card, input, label } from "@/components/ui/styles";
-import { altaManual } from "@/modules/crm/actions";
+import { altaManual, crearEtiqueta } from "@/modules/crm/actions";
+import type { Etiqueta, TipoEtiqueta } from "@/modules/crm/types";
+import { TagPicker } from "@/modules/crm/ui/TagPicker";
 
-export function AltaContactoForm() {
+export function AltaContactoForm({ etiquetas }: { etiquetas: Etiqueta[] }) {
   const router = useRouter();
+  const [catalogo, setCatalogo] = useState(etiquetas);
+  const [elegidas, setElegidas] = useState<Etiqueta[]>([]);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
   function onSubmit(formData: FormData) {
     setError("");
+    for (const e of elegidas) formData.append("etiquetas", e.id);
     startTransition(async () => {
       const res = await altaManual(formData);
       if (!res.ok) {
@@ -21,6 +26,17 @@ export function AltaContactoForm() {
       }
       router.push(`/contactos/${res.data!.personaId}`);
     });
+  }
+
+  async function crear(nombre: string, tipo: TipoEtiqueta): Promise<Etiqueta | null> {
+    const res = await crearEtiqueta(nombre, tipo);
+    if (!res.ok) {
+      setError(res.error);
+      return null;
+    }
+    const nueva = res.data as Etiqueta;
+    setCatalogo((c) => (c.some((e) => e.id === nueva.id) ? c : [...c, nueva]));
+    return nueva;
   }
 
   return (
@@ -49,6 +65,21 @@ export function AltaContactoForm() {
           <label htmlFor="cargo" className={label}>Cargo</label>
           <input id="cargo" name="cargo" autoComplete="off" className={input} />
         </div>
+      </div>
+      <div>
+        <p className={label}>Etiquetas (opcional)</p>
+        <TagPicker
+          quick
+          selected={elegidas}
+          all={catalogo}
+          disabled={pending}
+          onAdd={(e) => setElegidas((s) => (s.some((x) => x.id === e.id) ? s : [...s, e]))}
+          onRemove={(e) => setElegidas((s) => s.filter((x) => x.id !== e.id))}
+          onCreate={crear}
+        />
+        <p className="mt-1.5 text-[13px] text-text-muted">
+          Si eliges alguna, el contacto queda ya clasificado. Si no, lo tendrás en «Por clasificar».
+        </p>
       </div>
       <div>
         <label htmlFor="notas" className={label}>Notas (opcional)</label>

@@ -10,7 +10,10 @@ import { horaCorta } from "@/lib/agenda";
 import { getCrm } from "@/lib/db/server";
 import { fmtFecha } from "@/lib/format";
 import {
+  companeros,
   getMiRelacion,
+  getRelacionCompartida,
+  listEquipos,
   listEtiquetas,
   listEventosDePersona,
   listHitosDePersona,
@@ -32,8 +35,12 @@ type ItemHistorial =
 export default async function ContactoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { db, user } = await getCrm();
-  const relacion = await getMiRelacion(db, user.id, id);
+  // Mío, o de un compañero de equipo que comparte sus contactos conmigo.
+  const relacion =
+    (await getMiRelacion(db, user.id, id)) ??
+    (await getRelacionCompartida(db, companeros(await listEquipos(db), user.id, "contactos"), id));
   if (!relacion) notFound();
+  const compartido = relacion.de ?? null;
 
   const [etiquetas, hitos, reuniones, eventos, notas] = await Promise.all([
     listEtiquetas(db),
@@ -70,7 +77,7 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="titular titular-pagina !normal-case !tracking-normal">{p.nombre}</h1>
-              <EstadoChip estado={relacion.estado} />
+              {compartido ? <Badge tone="outline">Contacto de {compartido}</Badge> : <EstadoChip estado={relacion.estado} />}
               {p.zoho_id ? <Badge tone="green">En Zoho</Badge> : null}
             </div>
             <p className="text-sm text-text-muted">
@@ -116,17 +123,21 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
 
         <div className="mt-4 border-t border-ink/10 pt-4">
           <SectionTitle>Etiquetas</SectionTitle>
-          <TagsEditor personaId={p.id} relacionId={relacion.id} estado={relacion.estado} actuales={p.etiquetas} todas={etiquetas} />
+          <TagsEditor personaId={p.id} relacionId={compartido ? null : relacion.id} estado={relacion.estado} actuales={p.etiquetas} todas={etiquetas} />
           <p className="mt-2 text-xs text-text-muted">
-            {relacion.estado === "nueva"
+            {compartido
+              ? `Es un contacto de ${compartido}, que lo comparte con tu equipo. Puedes ponerle etiquetas y notas; clasificarlo o archivarlo sigue siendo cosa suya.`
+              : relacion.estado === "nueva"
               ? "Aún está por clasificar: ponle una etiqueta para clasificarlo, o archívalo si no es relevante."
               : "Las etiquetas generales las ve todo el equipo; las personales (borde discontinuo) solo tú."}
           </p>
         </div>
 
-        <div className="mt-4 border-t border-ink/10 pt-4">
-          <ContactoAcciones relacionId={relacion.id} estado={relacion.estado} tieneEtiquetas={p.etiquetas.length > 0} />
-        </div>
+        {compartido ? null : (
+          <div className="mt-4 border-t border-ink/10 pt-4">
+            <ContactoAcciones relacionId={relacion.id} estado={relacion.estado} tieneEtiquetas={p.etiquetas.length > 0} />
+          </div>
+        )}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

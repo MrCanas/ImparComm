@@ -19,9 +19,10 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/contactos", label: "Contactos", desc: "Las personas que conoces, con sus etiquetas y notas", icon: "users" },
   { href: "/hitos", label: "Hitos", desc: "Momentos de Impar a los que invitar a tus contactos", icon: "flag" },
   { href: "/analiticas", label: "Analíticas", desc: "Tu actividad, racha, objetivos y puntos", icon: "chart", mobileInMore: true },
+  { href: "/equipos", label: "Mis equipos", desc: "Con quién compartes calendario y contactos, y qué compartes", icon: "users", mobileInMore: true },
   { href: "/eventos", label: "Eventos", desc: "Invitaciones, envíos y lista de asistentes", icon: "mail", requires: "admin", mobileInMore: true },
   { href: "/bolsa", label: "Bolsa común", desc: "Contactos de antiguos empleados", icon: "inbox", requires: "bolsa", mobileInMore: true },
-  { href: "/admin", label: "Administración", desc: "Equipo, etiquetas, bonos y permisos", icon: "shield", requires: "admin", mobileInMore: true },
+  { href: "/admin", label: "Administración", desc: "Equipo, equipos, etiquetas, bonos y permisos", icon: "shield", requires: "admin", mobileInMore: true },
 ];
 
 export function visibles(user: { isAdmin: boolean; canSeeBolsa: boolean }): NavItem[] {

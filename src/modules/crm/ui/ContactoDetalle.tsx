@@ -25,7 +25,8 @@ export function TagsEditor({
   todas,
 }: {
   personaId: string;
-  relacionId: string;
+  /** null: contacto de un compañero de equipo (se etiqueta, pero su estado no se toca). */
+  relacionId: string | null;
   estado: EstadoRelacion;
   actuales: Etiqueta[];
   todas: Etiqueta[];
@@ -47,7 +48,7 @@ export function TagsEditor({
         return;
       }
       // Etiquetar desde la ficha a alguien «nuevo» lo clasifica (y suma el punto).
-      if (estado === "nueva") await cambiarEstado(relacionId, "clasificada");
+      if (estado === "nueva" && relacionId) await cambiarEstado(relacionId, "clasificada");
       router.refresh();
     });
   }

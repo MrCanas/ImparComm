@@ -43,10 +43,13 @@ interface Estado {
   fecha: string;
   reunion?: string | null;
   porClasificar?: boolean;
+  /** Equipo cuya agenda se está viendo (vacío: la mía). */
+  equipo?: string | null;
 }
 
-function hrefAgenda({ vista, fecha, reunion, porClasificar }: Estado): string {
+function hrefAgenda({ vista, fecha, reunion, porClasificar, equipo }: Estado): string {
   const q = new URLSearchParams({ vista, fecha });
+  if (equipo) q.set("equipo", equipo);
   if (reunion) q.set("reunion", reunion);
   if (porClasificar) q.set("porClasificar", "1");
   return `/agenda?${q}`;
@@ -64,6 +67,17 @@ function pendientesDe(r: ReunionAgenda) {
 /** ¿La reunión cae (empieza, o dura todo el día) en este día de Madrid? */
 function enDia(r: ReunionAgenda, dia: string) {
   return r.todo_el_dia ? diasTodoElDia(r).includes(dia) : enMadrid(r.fecha).fecha === dia;
+}
+
+function iniciales(nombre: string) {
+  const partes = nombre.trim().split(/\s+/);
+  return `${partes[0]?.[0] ?? ""}${partes.length > 1 ? partes[partes.length - 1]![0] : ""}`.toUpperCase();
+}
+
+/** En la agenda de un equipo, las reuniones de los compañeros llevan sus iniciales delante. */
+function titulo(r: ReunionAgenda) {
+  const asunto = r.asunto ?? "(sin asunto)";
+  return r.mia || r.calendarios.length === 0 ? asunto : `${r.calendarios.map(iniciales).join("+")} · ${asunto}`;
 }
 
 function tono(r: ReunionAgenda) {
@@ -103,7 +117,12 @@ export function AgendaUI({
   userId,
   isAdmin,
   umbral,
+  equipos,
+  equipo,
 }: {
+  /** Equipos del empleado y cuál se está viendo (null: su propia agenda). */
+  equipos: { id: string; nombre: string }[];
+  equipo: string | null;
   rango: RangoCliente;
   hoy: string;
   reuniones: ReunionAgenda[];
@@ -114,7 +133,7 @@ export function AgendaUI({
   isAdmin: boolean;
   umbral: number;
 }) {
-  const base: Estado = { vista: rango.vista, fecha: rango.fecha };
+  const base: Estado = { vista: rango.vista, fecha: rango.fecha, equipo };
   const porClasificar = bandeja !== null;
   const abrir = (id: string) => hrefAgenda({ ...base, reunion: id });
   const cerrar = hrefAgenda(base);
@@ -163,6 +182,27 @@ export function AgendaUI({
         </div>
       </div>
 
+      {equipos.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Segmented
+            label="De quién es la agenda"
+            value={equipo ?? ""}
+            options={[
+              { key: "", label: "Mi agenda", href: hrefAgenda({ ...base, equipo: null }) },
+              ...equipos.map((e) => ({ key: e.id, label: e.nombre, href: hrefAgenda({ ...base, equipo: e.id }) })),
+            ]}
+          />
+          {equipo ? (
+            <p className="text-[13px] text-text-muted">
+              Tus reuniones y las de quien comparte su calendario con el equipo (con sus iniciales delante).{" "}
+              <Link href="/equipos" className="border-b border-icam-gold/50 text-icam-900 hover:border-icam-900">
+                Qué comparto yo
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Leyenda: qué significa cada color */}
       <ul className="hidden flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-text-muted md:flex" aria-label="Leyenda">
         <li className="flex items-center gap-1.5">
@@ -188,7 +228,9 @@ export function AgendaUI({
         <div className="min-w-0">
           {reuniones.length === 0 ? (
             <p className="mb-3 rounded-[3px] border border-l-2 border-ink/12 border-l-icam-gold bg-card px-4 py-3 text-sm text-text-muted">
-              No hay reuniones en este periodo. Llegan solas desde tu calendario de Outlook: no hay que añadirlas aquí.
+              {equipo
+                ? "No hay reuniones del equipo en este periodo."
+                : "No hay reuniones en este periodo. Llegan solas desde tu calendario de Outlook: no hay que añadirlas aquí."}
             </p>
           ) : null}
           {rango.vista === "mes" ? (
@@ -276,7 +318,7 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                   scroll={false}
                   className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-xs font-bold ${tono(r)} ${seleccion === r.id ? "ring-2 ring-icam-gold" : ""}`}
                 >
-                  <span className="truncate">{r.asunto ?? "(sin asunto)"}</span>
+                  <span className="truncate">{titulo(r)}</span>
                   <Marcas r={r} claro={r.externos.length > 0 && !r.cancelada} />
                 </Link>
               ))}
@@ -319,7 +361,7 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                     }}
                   >
                     <span className="flex items-center gap-1">
-                      <span className="truncate font-bold">{r.asunto ?? "(sin asunto)"}</span>
+                      <span className="truncate font-bold">{titulo(r)}</span>
                       <Marcas r={r} claro={r.externos.length > 0 && !r.cancelada} />
                     </span>
                     {alto >= 34 ? (
@@ -386,7 +428,7 @@ function VistaMes({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                     className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] ${tono(r)} ${seleccion === r.id ? "ring-2 ring-icam-gold" : ""}`}
                   >
                     {!r.todo_el_dia ? <span className="shrink-0 opacity-80">{horaCorta(r.fecha)}</span> : null}
-                    <span className="truncate font-bold">{r.asunto ?? "(sin asunto)"}</span>
+                    <span className="truncate font-bold">{titulo(r)}</span>
                     <Marcas r={r} claro={r.externos.length > 0 && !r.cancelada} />
                   </Link>
                 ))}
@@ -450,6 +492,12 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                       <span className="block truncate text-xs text-text-muted">
                         {r.externos.length > 0 ? r.externos.map((e) => e.nombre).join(", ") : "Interna"}
                       </span>
+                      {r.calendarios.length > 0 ? (
+                        <span className="block truncate text-xs font-bold text-icam-gold-hover">
+                          {r.mia ? "También de " : "De "}
+                          {r.calendarios.join(", ")}
+                        </span>
+                      ) : null}
                       {r.etiquetas.length > 0 ? (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {r.etiquetas.map((e) => (
@@ -556,6 +604,16 @@ function ReunionPanel({
             </dd>
           </div>
         ) : null}
+        {d.calendarios.length > 0 ? (
+          <div className="flex items-start gap-2">
+            <Icon name="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-icam-gold" />
+            <dd>
+              {d.mia ? "También en el calendario de " : "Del calendario de "}
+              <span className="font-bold">{d.calendarios.join(", ")}</span>
+              <span className="text-text-muted"> · compartido con tu equipo</span>
+            </dd>
+          </div>
+        ) : null}
         {d.organizador || d.internos.length > 0 ? (
           <div className="flex items-start gap-2">
             <Icon name="users" className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
@@ -656,6 +714,8 @@ function AsistenteItem({
   const p = a.persona;
   const pendiente = a.relacion?.estado === "nueva" ? { relacionId: a.relacion.id, personaId: p.id, reunionId } : null;
   const activo = pendiente && c.activoId === pendiente.relacionId;
+  // Sin relación propia ni compartida solo se ve quién es: ni notas ni ficha.
+  const conocida = Boolean(a.relacion || a.de);
 
   return (
     <li
@@ -666,10 +726,15 @@ function AsistenteItem({
         <Avatar nombre={p.nombre} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Link href={`/contactos/${p.id}`} className="inline-flex min-h-9 items-center font-bold text-text-primary underline decoration-ink/20 underline-offset-4 hover:decoration-icam-900">
-              {p.nombre}
-            </Link>
+            {a.relacion || a.de ? (
+              <Link href={`/contactos/${p.id}`} className="inline-flex min-h-9 items-center font-bold text-text-primary underline decoration-ink/20 underline-offset-4 hover:decoration-icam-900">
+                {p.nombre}
+              </Link>
+            ) : (
+              <span className="inline-flex min-h-9 items-center font-bold text-text-primary">{p.nombre}</span>
+            )}
             <EstadoChip estado={a.relacion?.estado} />
+            {!a.relacion ? <Badge tone="outline">{a.de ? `Contacto de ${a.de}` : "No es contacto tuyo"}</Badge> : null}
           </div>
           <p className="truncate text-xs text-text-muted">{[p.cargo, p.empresa?.nombre].filter(Boolean).join(" · ") || p.email}</p>
           {!pendiente && p.etiquetas.length > 0 ? (
@@ -690,7 +755,7 @@ function AsistenteItem({
         </div>
       ) : null}
 
-      <button
+      {conocida ? <button
         type="button"
         className="mt-2 flex min-h-9 w-full items-center justify-between rounded px-1 text-left text-xs font-bold text-text-muted hover:text-text-primary"
         aria-expanded={abierto}
@@ -701,8 +766,8 @@ function AsistenteItem({
           Notas sobre {p.nombre.split(" ")[0]} ({a.notas.length})
         </span>
         <Icon name={abierto ? "chevronLeft" : "chevronRight"} className={`h-4 w-4 transition ${abierto ? "-rotate-90" : ""}`} />
-      </button>
-      {abierto ? (
+      </button> : null}
+      {conocida && abierto ? (
         <div className="mt-1">
           <NotasFeed
             notas={a.notas}

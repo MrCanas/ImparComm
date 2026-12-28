@@ -4,14 +4,19 @@ import { Icon } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { btn } from "@/components/ui/styles";
 import { getCrm } from "@/lib/db/server";
-import { listEtiquetas, listMisRelaciones } from "@/modules/crm/data";
+import { companeros, listContactosDeEquipo, listEquipos, listEtiquetas, listMisRelaciones } from "@/modules/crm/data";
 import { ContactList } from "@/modules/crm/ui/ContactList";
 
 export const metadata = { title: "Mis contactos" };
 
 export default async function ContactosPage() {
   const { db, user } = await getCrm();
-  const [relaciones, etiquetas] = await Promise.all([listMisRelaciones(db, user.id), listEtiquetas(db)]);
+  const [relaciones, etiquetas, equipos] = await Promise.all([listMisRelaciones(db, user.id), listEtiquetas(db), listEquipos(db)]);
+  const compartidos = await listContactosDeEquipo(
+    db,
+    companeros(equipos, user.id, "contactos"),
+    new Set(relaciones.map((r) => r.persona.id)),
+  );
 
   return (
     <>
@@ -26,7 +31,7 @@ export default async function ContactosPage() {
           </Link>
         }
       />
-      <ContactList relaciones={relaciones} etiquetas={etiquetas} />
+      <ContactList relaciones={relaciones} etiquetas={etiquetas} compartidos={compartidos} />
     </>
   );
 }

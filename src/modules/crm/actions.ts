@@ -54,7 +54,7 @@ function texto(v: FormDataEntryValue | null): string {
 
 export async function altaManual(formData: FormData): Promise<ActionResult<{ personaId: string }>> {
   try {
-    const { db } = await getCrm();
+    const { db, user } = await getCrm();
     const nombre = texto(formData.get("nombre"));
     const email = texto(formData.get("email"));
     const telefono = texto(formData.get("telefono"));
@@ -72,8 +72,27 @@ export async function altaManual(formData: FormData): Promise<ActionResult<{ per
       p_notas: texto(formData.get("notas")),
     });
     if (error) throw new Error(error.message);
+    const personaId = data as string;
+
+    // Etiquetas elegidas en el alta: se ponen y el contacto queda clasificado,
+    // igual que al etiquetarlo desde su ficha.
+    const etiquetaIds = [...new Set(formData.getAll("etiquetas").map((v) => String(v)).filter(Boolean))];
+    if (etiquetaIds.length > 0) {
+      const { error: errEtq } = await db.from("etiquetas_persona").upsert(
+        etiquetaIds.map((id) => ({ persona_id: personaId, etiqueta_id: id, puesta_por: user.id })),
+        { onConflict: "persona_id,etiqueta_id", ignoreDuplicates: true },
+      );
+      if (errEtq) throw new Error(errEtq.message);
+      const { error: errRel } = await db
+        .from("relaciones")
+        .update({ estado: "clasificada" })
+        .eq("persona_id", personaId)
+        .eq("empleado_id", user.id)
+        .eq("estado", "nueva");
+      if (errRel) throw new Error(errRel.message);
+    }
     revalidatePath("/", "layout");
-    return { ok: true, data: { personaId: data as string } };
+    return { ok: true, data: { personaId } };
   } catch (err) {
     return fail(err);
   }
@@ -761,6 +780,99 @@ export async function guardarDominiosInternos(texto: string): Promise<ActionResu
     if (ep) throw new Error(ep.message);
     revalidatePath("/", "layout");
     return { ok: true, data: { purgadas: (purgadas as number) ?? 0 } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ─── Equipos (migración 012) ───────────────────────────────────────────────
+
+function revalidarEquipos() {
+  revalidatePath("/", "layout");
+}
+
+export async function crearEquipo(nombre: string): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { db, user } = await getCrm();
+    if (!user.isAdmin) return { ok: false, error: "No autorizado" };
+    const limpio = nombre.trim().replace(/\s+/g, " ");
+    if (!limpio) return { ok: false, error: "Escribe el nombre del equipo" };
+    const { data, error } = await db.from("equipos").insert({ nombre: limpio }).select("id").single();
+    if (error) {
+      if (error.code === "23505") return { ok: false, error: "Ya hay un equipo con ese nombre" };
+      throw new Error(error.message);
+    }
+    revalidarEquipos();
+    return { ok: true, data: { id: data.id as string } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function eliminarEquipo(equipoId: string): Promise<ActionResult> {
+  try {
+    const { db, user } = await getCrm();
+    if (!user.isAdmin) return { ok: false, error: "No autorizado" };
+    exigirFilas(await db.from("equipos").delete().eq("id", equipoId).select("id"), "el equipo");
+    revalidarEquipos();
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function anadirMiembro(equipoId: string, email: string): Promise<ActionResult> {
+  try {
+    const { db, user } = await getCrm();
+    if (!user.isAdmin) return { ok: false, error: "No autorizado" };
+    const limpio = email.trim();
+    const userId = limpio ? await resolveAuthUserIdByEmail(limpio) : null;
+    if (!userId) return { ok: false, error: "No hay ningún usuario de icam con ese email" };
+    const { error } = await db
+      .from("equipo_miembros")
+      .upsert({ equipo_id: equipoId, user_id: userId }, { onConflict: "equipo_id,user_id", ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+    revalidarEquipos();
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function quitarMiembro(equipoId: string, userId: string): Promise<ActionResult> {
+  try {
+    const { db, user } = await getCrm();
+    if (!user.isAdmin) return { ok: false, error: "No autorizado" };
+    exigirFilas(
+      await db.from("equipo_miembros").delete().eq("equipo_id", equipoId).eq("user_id", userId).select("user_id"),
+      "el miembro",
+    );
+    revalidarEquipos();
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Cada miembro decide qué comparte con su equipo. */
+export async function cambiarCompartir(
+  equipoId: string,
+  que: "calendario" | "contactos",
+  valor: boolean,
+): Promise<ActionResult> {
+  try {
+    const { db, user } = await getCrm();
+    exigirFilas(
+      await db
+        .from("equipo_miembros")
+        .update(que === "calendario" ? { comparte_calendario: valor } : { comparte_contactos: valor })
+        .eq("equipo_id", equipoId)
+        .eq("user_id", user.id)
+        .select("user_id"),
+      "tu pertenencia al equipo",
+    );
+    revalidarEquipos();
+    return { ok: true };
   } catch (err) {
     return fail(err);
   }
