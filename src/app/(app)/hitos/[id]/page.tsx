@@ -57,14 +57,14 @@ export default async function HitoPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-4">
-      <Link href="/hitos" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-icam-900 lg:min-h-0">
-        <Icon name="chevronLeft" className="h-4 w-4" /> Hitos
+      <Link href="/hitos" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-icam-900 lg:min-h-0">
+        <Icon name="chevronLeft" className="h-4 w-4" /> Volver a los hitos
       </Link>
 
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">{hito.nombre}</h1>
-          <Badge tone={hito.ambito === "general" ? "navy" : "outline"}>{hito.ambito === "general" ? "General" : "Personal"}</Badge>
+          <h1 className="titular titular-pagina">{hito.nombre}</h1>
+          <Badge tone={hito.ambito === "general" ? "navy" : "outline"}>{hito.ambito === "general" ? "De todo el equipo" : "Solo tuyo"}</Badge>
         </div>
         <p className="mt-0.5 text-sm text-text-muted">
           {[hito.tipo, fmtFecha(hito.fecha), `abierto por ${hito.abierto_por === user.id ? "ti" : (nombres.get(hito.abierto_por) ?? "—")}`]

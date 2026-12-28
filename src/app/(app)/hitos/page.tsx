@@ -33,12 +33,12 @@ export default async function HitosPage() {
           return (
             <Reveal as="li" key={h.id} index={i}>
               <Link href={`/hitos/${h.id}`} className={`${card} fx-lift group flex h-full gap-3 p-4 hover:border-icam-900`}>
-                <ProgressRing value={pct} size={56} stroke={6} color={pct === 1 ? "#3E9A55" : "#B89660"} label={`${r.contactados} de ${r.total} contactados`}>
+                <ProgressRing value={pct} size={56} stroke={3} color={pct === 1 ? "#2E6B4F" : "#9B7F57"} label={`${r.contactados} de ${r.total} contactados`}>
                   <span className="text-xs font-bold text-text-primary">{r.total ? `${Math.round(pct * 100)}%` : "—"}</span>
                 </ProgressRing>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-start justify-between gap-2">
-                    <span className="font-medium text-text-primary">{h.nombre}</span>
+                    <span className="font-serif text-lg leading-tight text-ink">{h.nombre}</span>
                     <span className="shrink-0 text-xs text-text-muted">{fmtFecha(h.fecha)}</span>
                   </span>
                   <span className="mt-0.5 block text-xs text-text-muted">
@@ -49,11 +49,11 @@ export default async function HitosPage() {
                       <>
                         <AvatarStack nombres={r.nombres} total={r.total} max={5} />
                         <span className="text-xs text-text-muted">
-                          <span className="font-semibold text-text-primary">{r.contactados}</span>/{r.total} contactados
+                          <span className="font-bold text-text-primary">{r.contactados}</span>/{r.total} contactados
                         </span>
                       </>
                     ) : (
-                      <span className="text-xs italic text-text-muted">Sin invitados aún</span>
+                      <span className="text-xs italic text-text-muted">Aún no has invitado a nadie</span>
                     )}
                   </span>
                   {h.etiquetas_filtro.length > 0 ? (
@@ -75,22 +75,24 @@ export default async function HitosPage() {
   return (
     <>
       <PageHeader
-        title="Hitos"
-        subtitle="Momentos de Impar a los que invitar a tus contactos: levantamientos, eventos, comercializaciones…"
+        eyebrow="Hitos"
+        title="Momentos de"
+        em="Impar"
+        subtitle="Un hito es algo que contar a tus contactos: un levantamiento, un evento, una comercialización… Abre uno, elige a quién avisar y marca a cada persona cuando la hayas contactado."
         actions={
           <Link href="/hitos/nuevo" className={btn.primary}>
-            <Icon name="plus" className="h-4 w-4" /> Abrir hito
+            <Icon name="plus" className="h-4 w-4" /> Nuevo hito
           </Link>
         }
       />
       <div className="space-y-6">
         <section>
-          <SectionTitle>Generales · los ve todo el equipo</SectionTitle>
-          {lista(generales, "No hay hitos generales")}
+          <SectionTitle>De todo el equipo</SectionTitle>
+          {lista(generales, "Aún no hay hitos de equipo")}
         </section>
         <section>
-          <SectionTitle>Personales · solo tú</SectionTitle>
-          {lista(personales, "No tienes hitos personales")}
+          <SectionTitle>Solo tuyos</SectionTitle>
+          {lista(personales, "No has abierto ningún hito propio")}
         </section>
       </div>
     </>

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, EstadoChip } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
 import { EmptyState, SectionTitle } from "@/components/ui/PageHeader";
+import { Segmented } from "@/components/ui/Segmented";
 import { btn, card } from "@/components/ui/styles";
 import {
   diasTodoElDia,
@@ -20,7 +21,6 @@ import type { AsistenteReunion, GrupoPendiente, ReunionAgenda, ReunionDetalle } 
 import {
   AyudaTeclado,
   ClasificarControles,
-  MarcadorPuntos,
   useClasificacion,
   useRegistrarPendientes,
 } from "@/modules/crm/ui/Clasificacion";
@@ -65,8 +65,8 @@ function enDia(r: ReunionAgenda, dia: string) {
 }
 
 function tono(r: ReunionAgenda) {
-  if (r.cancelada) return "bg-page text-text-muted line-through border border-dashed border-subtle";
-  return r.externos.length > 0 ? "bg-icam-900 text-white hover:bg-icam-800" : "bg-subtle text-text-body hover:bg-subtle/70";
+  if (r.cancelada) return "bg-page text-text-muted line-through border border-dashed border-ink/15";
+  return r.externos.length > 0 ? "bg-icam-900 text-white hover:bg-icam-800" : "bg-linen text-text-body hover:bg-linen";
 }
 
 function Marcas({ r, claro = false }: { r: ReunionAgenda; claro?: boolean }) {
@@ -119,36 +119,31 @@ export function AgendaUI({
 
   return (
     <div className="space-y-3">
-      {/* Barra */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2">
-          <Link href={hrefAgenda({ ...base, fecha: hoy })} className={`${btn.secondary} min-h-10 px-3`}>
-            Hoy
-          </Link>
-          <Link href={hrefAgenda({ ...base, fecha: rango.anterior })} className={`${btn.ghost} min-h-10 px-2`} aria-label="Anterior">
-            <Icon name="chevronLeft" className="h-5 w-5" />
-          </Link>
-          <Link href={hrefAgenda({ ...base, fecha: rango.siguiente })} className={`${btn.ghost} min-h-10 px-2`} aria-label="Siguiente">
-            <Icon name="chevronRight" className="h-5 w-5" />
-          </Link>
-          <h1 className="ml-1 text-lg font-semibold first-letter:uppercase text-text-primary sm:text-xl">{rango.titulo}</h1>
+      {/* Barra: periodo a la izquierda; vista y bandeja a la derecha */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 space-y-2">
+          <p className="rotulo rotulo-marca">Agenda</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="titular titular-pagina first-letter:uppercase">{rango.titulo}</h1>
+            <div className="flex items-center gap-1">
+              <Link href={hrefAgenda({ ...base, fecha: rango.anterior })} className={`${btn.ghost} min-h-10 px-2`} aria-label="Periodo anterior" title="Anterior">
+                <Icon name="chevronLeft" className="h-5 w-5" />
+              </Link>
+              <Link href={hrefAgenda({ ...base, fecha: hoy })} className={`${btn.secondary} min-h-10 px-3`}>
+                Hoy
+              </Link>
+              <Link href={hrefAgenda({ ...base, fecha: rango.siguiente })} className={`${btn.ghost} min-h-10 px-2`} aria-label="Periodo siguiente" title="Siguiente">
+                <Icon name="chevronRight" className="h-5 w-5" />
+              </Link>
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-subtle bg-card p-1" role="tablist" aria-label="Vista">
-            {VISTAS.map((v) => (
-              <Link
-                key={v.key}
-                href={hrefAgenda({ ...base, vista: v.key, porClasificar })}
-                role="tab"
-                aria-selected={rango.vista === v.key}
-                className={`flex min-h-9 items-center rounded-md px-3 text-sm font-medium transition ${
-                  rango.vista === v.key ? "bg-icam-900 text-white" : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                {v.label}
-              </Link>
-            ))}
-          </div>
+          <Segmented
+            label="Vista"
+            value={rango.vista}
+            options={VISTAS.map((v) => ({ key: v.key, label: v.label, href: hrefAgenda({ ...base, vista: v.key, porClasificar }) }))}
+          />
           <Link
             href={porClasificar ? cerrar : hrefAgenda({ ...base, porClasificar: true })}
             className={`${pendientesTotal > 0 ? btn.gold : btn.secondary} min-h-10`}
@@ -156,16 +151,34 @@ export function AgendaUI({
           >
             <Icon name="tag" className="h-4 w-4" />
             Por clasificar
-            <span className="rounded-full bg-white/25 px-1.5 text-xs font-bold">{pendientesTotal}</span>
+            <span className={`rounded-full px-1.5 text-xs tracking-normal ${pendientesTotal > 0 ? "bg-white/25" : "bg-ink/10"}`}>{pendientesTotal}</span>
           </Link>
         </div>
       </div>
 
+      {/* Leyenda: qué significa cada color */}
+      <ul className="hidden flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-text-muted md:flex" aria-label="Leyenda">
+        <li className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[2px] bg-icam-900" aria-hidden="true" /> Con personas de fuera
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[2px] bg-linen ring-1 ring-ink/15" aria-hidden="true" /> Interna
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-icam-gold px-1 text-[10px] font-bold leading-none text-white" aria-hidden="true">2</span>
+          Contactos por clasificar
+        </li>
+        <li className="flex items-center gap-1.5">
+          <Icon name="note" className="h-3.5 w-3.5" /> Tiene notas
+        </li>
+        <li className="ml-auto">Pulsa una reunión para ver sus notas y asistentes.</li>
+      </ul>
+
       <div className={panel ? "lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start lg:gap-4" : ""}>
         <div className="min-w-0">
           {reuniones.length === 0 ? (
-            <p className="mb-2 rounded-md bg-card px-3 py-2 text-sm text-text-muted">
-              No hay reuniones en este periodo. Las reuniones llegan del calendario de Outlook cada noche y al momento cuando cambian.
+            <p className="mb-3 rounded-[3px] border border-l-2 border-ink/12 border-l-icam-gold bg-card px-4 py-3 text-sm text-text-muted">
+              No hay reuniones en este periodo. Llegan solas desde tu calendario de Outlook: no hay que añadirlas aquí.
             </p>
           ) : null}
           {rango.vista === "mes" ? (
@@ -225,13 +238,13 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
 
   return (
     <div className={`${card} hidden overflow-hidden md:block`}>
-      <div className="grid border-b border-subtle/70" style={{ gridTemplateColumns: columnas }}>
+      <div className="grid border-b border-ink/10" style={{ gridTemplateColumns: columnas }}>
         <div />
         {rango.dias.map((dia) => (
-          <div key={dia} className="border-l border-subtle/50 px-2 py-2 text-center">
-            <p className="text-xs uppercase tracking-wide text-text-muted">{DIA_SEMANA.format(utc(dia))}</p>
+          <div key={dia} className="border-l border-ink/10 px-2 py-2 text-center">
+            <p className="rotulo">{DIA_SEMANA.format(utc(dia))}</p>
             <p
-              className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-base font-semibold ${
+              className={`mx-auto mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-base font-bold ${
                 dia === hoy ? "bg-icam-gold text-white" : "text-text-primary"
               }`}
             >
@@ -242,16 +255,16 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
       </div>
 
       {hayTodoElDia ? (
-        <div className="grid border-b border-subtle/70 bg-page/50" style={{ gridTemplateColumns: columnas }}>
+        <div className="grid border-b border-ink/10 bg-linen/60" style={{ gridTemplateColumns: columnas }}>
           <div className="px-1 py-1 text-right text-[10px] text-text-muted">Todo el día</div>
           {todoElDia.map((lista, i) => (
-            <div key={rango.dias[i]} className="space-y-1 border-l border-subtle/50 p-1">
+            <div key={rango.dias[i]} className="space-y-1 border-l border-ink/10 p-1">
               {lista.map((r) => (
                 <Link
                   key={r.id}
                   href={abrir(r.id)}
                   scroll={false}
-                  className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-xs font-medium ${tono(r)} ${seleccion === r.id ? "ring-2 ring-icam-gold" : ""}`}
+                  className={`flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-xs font-bold ${tono(r)} ${seleccion === r.id ? "ring-2 ring-icam-gold" : ""}`}
                 >
                   <span className="truncate">{r.asunto ?? "(sin asunto)"}</span>
                   <Marcas r={r} claro={r.externos.length > 0 && !r.cancelada} />
@@ -272,9 +285,9 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
             ))}
           </div>
           {porDia.map(({ dia, segmentos }) => (
-            <div key={dia} className={`relative border-l border-subtle/50 ${dia === hoy ? "bg-icam-gold/[0.04]" : ""}`}>
+            <div key={dia} className={`relative border-l border-ink/10 ${dia === hoy ? "bg-icam-gold/[0.04]" : ""}`}>
               {horas.map((h) => (
-                <div key={h} className="border-t border-subtle/40" style={{ height: HORA_PX }} />
+                <div key={h} className="border-t border-ink/10" style={{ height: HORA_PX }} />
               ))}
               {segmentos.map((s) => {
                 const r = s.reunion;
@@ -285,7 +298,7 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                     href={abrir(r.id)}
                     scroll={false}
                     title={`${horaCorta(r.fecha)} ${r.asunto ?? "(sin asunto)"}`}
-                    className={`absolute overflow-hidden rounded-md px-1.5 py-0.5 text-xs shadow-sm transition ${tono(r)} ${
+                    className={`absolute overflow-hidden rounded-[3px] px-1.5 py-0.5 text-xs shadow-card transition ${tono(r)} ${
                       seleccion === r.id ? "z-10 ring-2 ring-icam-gold" : ""
                     }`}
                     style={{
@@ -296,7 +309,7 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                     }}
                   >
                     <span className="flex items-center gap-1">
-                      <span className="truncate font-medium">{r.asunto ?? "(sin asunto)"}</span>
+                      <span className="truncate font-bold">{r.asunto ?? "(sin asunto)"}</span>
                       <Marcas r={r} claro={r.externos.length > 0 && !r.cancelada} />
                     </span>
                     {alto >= 34 ? (
@@ -311,11 +324,11 @@ function VistaSemana({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
               })}
               {ahora && ahora.fecha === dia && ahora.minutos >= minH * 60 && ahora.minutos <= maxH * 60 ? (
                 <div
-                  className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500"
+                  className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-danger"
                   style={{ top: ((ahora.minutos - minH * 60) / 60) * HORA_PX }}
                   aria-hidden="true"
                 >
-                  <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-red-500" />
+                  <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-danger-soft0" />
                 </div>
               ) : null}
             </div>
@@ -332,9 +345,9 @@ function VistaMes({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
   const mes = rango.fecha.slice(0, 7);
   return (
     <div className={`${card} hidden overflow-hidden md:block`}>
-      <div className="grid grid-cols-7 border-b border-subtle/70">
+      <div className="grid grid-cols-7 border-b border-ink/10">
         {rango.dias.slice(0, 7).map((d) => (
-          <p key={d} className="px-2 py-2 text-center text-xs uppercase tracking-wide text-text-muted">
+          <p key={d} className="px-2 py-2 text-center rotulo">
             {DIA_SEMANA.format(utc(d))}
           </p>
         ))}
@@ -344,10 +357,10 @@ function VistaMes({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
           const delDia = reuniones.filter((r) => enDia(r, dia));
           const otroMes = dia.slice(0, 7) !== mes;
           return (
-            <div key={dia} className={`min-h-[7.5rem] border-b border-l border-subtle/50 p-1 first:border-l-0 ${otroMes ? "bg-page/70" : ""}`}>
+            <div key={dia} className={`min-h-[7.5rem] border-b border-l border-ink/10 p-1 first:border-l-0 ${otroMes ? "bg-linen/60" : ""}`}>
               <Link
                 href={hrefAgenda({ vista: "semana", fecha: dia })}
-                className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold hover:bg-subtle ${
+                className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold hover:bg-linen ${
                   dia === hoy ? "bg-icam-gold text-white hover:bg-icam-gold" : otroMes ? "text-text-muted" : "text-text-primary"
                 }`}
                 title="Ver la semana"
@@ -363,12 +376,12 @@ function VistaMes({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                     className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] ${tono(r)} ${seleccion === r.id ? "ring-2 ring-icam-gold" : ""}`}
                   >
                     {!r.todo_el_dia ? <span className="shrink-0 opacity-80">{horaCorta(r.fecha)}</span> : null}
-                    <span className="truncate font-medium">{r.asunto ?? "(sin asunto)"}</span>
+                    <span className="truncate font-bold">{r.asunto ?? "(sin asunto)"}</span>
                     <Marcas r={r} claro={r.externos.length > 0 && !r.cancelada} />
                   </Link>
                 ))}
                 {delDia.length > MAX_CHIPS_MES ? (
-                  <Link href={hrefAgenda({ vista: "semana", fecha: dia })} className="block px-1 text-[11px] font-medium text-icam-900 hover:underline">
+                  <Link href={hrefAgenda({ vista: "semana", fecha: dia })} className="block px-1 text-[11px] font-bold text-icam-900 hover:underline">
                     +{delDia.length - MAX_CHIPS_MES} más
                   </Link>
                 ) : null}
@@ -396,7 +409,7 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
     <div className="space-y-3 md:hidden">
       {lista.map(({ dia, delDia }) => (
         <section key={dia}>
-          <h2 className={`mb-1 text-sm font-semibold first-letter:uppercase ${dia === hoy ? "text-[#7d6235]" : "text-text-primary"}`}>
+          <h2 className={`rotulo mb-2 ${dia === hoy ? "!text-icam-gold-hover" : ""}`}>
             {DIA_LARGO.format(utc(dia))}
             {dia === hoy ? " · hoy" : ""}
           </h2>
@@ -411,7 +424,7 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                     scroll={false}
                     className={`${card} flex min-h-12 items-center gap-3 px-3 py-2 ${seleccion === r.id ? "ring-2 ring-icam-gold" : ""}`}
                   >
-                    <span className={`h-9 w-1 shrink-0 rounded-full ${r.cancelada ? "bg-subtle" : r.externos.length > 0 ? "bg-icam-900" : "bg-subtle"}`} />
+                    <span className={`h-9 w-1 shrink-0 rounded-full ${r.cancelada ? "bg-linen" : r.externos.length > 0 ? "bg-icam-900" : "bg-linen"}`} />
                     <span className="w-12 shrink-0 text-xs text-text-muted">
                       {r.todo_el_dia ? "Todo el día" : (
                         <>
@@ -421,7 +434,7 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm font-medium ${r.cancelada ? "line-through text-text-muted" : ""}`}>
+                      <span className={`block truncate text-sm font-bold ${r.cancelada ? "line-through text-text-muted" : ""}`}>
                         {r.asunto ?? "(sin asunto)"}
                       </span>
                       <span className="block truncate text-xs text-text-muted">
@@ -445,11 +458,11 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
 function Panel({ titulo, cerrar, children, cabecera }: { titulo: string; cerrar: string; children: React.ReactNode; cabecera?: React.ReactNode }) {
   return (
     <aside
-      className="fixed inset-0 z-[70] overflow-y-auto bg-page p-3 lg:sticky lg:top-[6.5rem] lg:z-auto lg:max-h-[calc(100dvh-8rem)] lg:p-0"
+      className="fixed inset-0 z-[70] overflow-y-auto bg-page p-3 lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-6rem)] lg:bg-transparent lg:p-0"
       aria-label={titulo}
     >
-      <div className={`${card} p-4`}>
-        <div className="mb-3 flex items-start justify-between gap-2">
+      <div className={`${card} p-4 sm:p-5`}>
+        <div className="mb-4 flex items-start justify-between gap-2">
           <div className="min-w-0">{cabecera}</div>
           <Link href={cerrar} scroll={false} className={`${btn.ghost} min-h-9 shrink-0 px-2`} aria-label="Cerrar">
             <Icon name="x" className="h-5 w-5" />
@@ -488,7 +501,8 @@ function ReunionPanel({
       cerrar={cerrar}
       cabecera={
         <>
-          <h2 className="text-lg font-semibold text-text-primary">{d.asunto ?? "(sin asunto)"}</h2>
+          <p className="rotulo mb-1.5">Reunión</p>
+          <h2 className="titular titular-tarjeta !normal-case !tracking-normal text-xl">{d.asunto ?? "(sin asunto)"}</h2>
           {d.cancelada ? <Badge tone="red">Ya no está en el calendario</Badge> : null}
         </>
       }
@@ -523,7 +537,7 @@ function ReunionPanel({
             <dd className="text-text-body">
               {d.organizador ? (
                 <>
-                  Organiza <span className="font-medium">{d.organizador.nombre}</span>
+                  Organiza <span className="font-bold">{d.organizador.nombre}</span>
                   {d.internos.filter((i) => i.email !== d.organizador!.email).length > 0 ? " · " : ""}
                 </>
               ) : null}
@@ -536,34 +550,20 @@ function ReunionPanel({
         ) : null}
       </dl>
 
-      <section className="mt-4">
-        <SectionTitle>Notas de la reunión</SectionTitle>
-        <NotasFeed
-          notas={d.notas}
-          destino={{ reunionId: d.id }}
-          userId={userId}
-          isAdmin={isAdmin}
-          placeholder="Qué se habló, acuerdos, próximos pasos…"
-          vacio="Nadie ha tomado notas de esta reunión."
-        />
-      </section>
-
-      <section className="mt-5">
-        <SectionTitle aside={pendientes.length > 0 ? <MarcadorPuntos /> : null}>
-          Asistentes externos ({d.asistentes.length})
-        </SectionTitle>
+      <section className="mt-5 border-t border-ink/10 pt-4">
+        <SectionTitle>Personas de fuera ({d.asistentes.length})</SectionTitle>
         {d.asistentes.length === 0 ? (
-          <p className="text-sm text-text-muted">Reunión interna: no hay contactos que clasificar.</p>
+          <p className="text-sm text-text-muted">Reunión interna: no hay nadie a quien clasificar.</p>
         ) : (
           <>
             {grande && pendientes.length >= 2 ? (
-              <div className="mb-3 rounded-md border border-icam-gold/40 bg-icam-gold/10 p-3 text-sm">
+              <div className="mb-3 rounded-[3px] border border-icam-gold/40 bg-icam-gold/10 p-3 text-sm">
                 <p>
-                  Evento con {d.n_externos} externos. Si no te interesa ninguno, archívalos de una vez (sin puntos); siempre se pueden recuperar.
+                  En esta reunión había {d.n_externos} personas de fuera. Si no te interesa ninguna, archívalas todas de una vez; siempre se pueden recuperar.
                 </p>
                 <button
                   type="button"
-                  className={`${btn.danger} mt-2 w-full`}
+                  className={`${btn.secondary} mt-2 w-full`}
                   disabled={c.pending}
                   onClick={() => c.archivarTodos(pendientes.map((p) => p.relacionId))}
                 >
@@ -584,6 +584,18 @@ function ReunionPanel({
           </>
         )}
       </section>
+      <section className="mt-5 border-t border-ink/10 pt-4">
+        <SectionTitle>Notas de la reunión</SectionTitle>
+        <NotasFeed
+          notas={d.notas}
+          destino={{ reunionId: d.id }}
+          userId={userId}
+          isAdmin={isAdmin}
+          placeholder="Qué se habló, acuerdos, próximos pasos…"
+          vacio="Nadie ha tomado notas de esta reunión."
+        />
+      </section>
+
     </Panel>
   );
 }
@@ -610,13 +622,13 @@ function AsistenteItem({
   return (
     <li
       id={pendiente ? `pendiente-${pendiente.relacionId}` : undefined}
-      className={`rounded-md border p-3 ${activo ? "border-icam-gold ring-1 ring-icam-gold/50" : "border-subtle/70"}`}
+      className={`rounded-[3px] border p-3 ${activo ? "border-icam-gold ring-1 ring-icam-gold/50" : "border-ink/10"}`}
     >
       <div className="flex items-start gap-3">
         <Avatar nombre={p.nombre} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Link href={`/contactos/${p.id}`} className="font-medium text-text-primary hover:underline">
+            <Link href={`/contactos/${p.id}`} className="font-bold text-text-primary hover:underline">
               {p.nombre}
             </Link>
             <EstadoChip estado={a.relacion?.estado} />
@@ -642,7 +654,7 @@ function AsistenteItem({
 
       <button
         type="button"
-        className="mt-2 flex min-h-9 w-full items-center justify-between rounded px-1 text-left text-xs font-medium text-text-muted hover:text-text-primary"
+        className="mt-2 flex min-h-9 w-full items-center justify-between rounded px-1 text-left text-xs font-bold text-text-muted hover:text-text-primary"
         aria-expanded={abierto}
         onClick={() => setAbierto((v) => !v)}
       >
@@ -682,9 +694,11 @@ function BandejaPanel({ bandeja, cerrar }: { bandeja: { grupos: GrupoPendiente[]
       cerrar={cerrar}
       cabecera={
         <>
-          <h2 className="text-lg font-semibold text-text-primary">Por clasificar</h2>
-          <p className="text-sm text-text-muted">
-            Ponle al menos una etiqueta a cada contacto o archívalo. 1 punto por contacto clasificado.
+          <p className="rotulo mb-1.5">Bandeja</p>
+          <h2 className="titular titular-seccion">Por <em>clasificar</em></h2>
+          <p className="mt-2 text-sm text-text-muted">
+            Personas nuevas de tus reuniones. A cada una: <strong className="text-ink">1.</strong> elige una o varias etiquetas y{" "}
+            <strong className="text-ink">2.</strong> pulsa «Clasificar». Si no te interesa, «Archivar».
           </p>
         </>
       }
@@ -693,36 +707,33 @@ function BandejaPanel({ bandeja, cerrar }: { bandeja: { grupos: GrupoPendiente[]
         <EmptyState title="Todo clasificado">Cuando tengas reuniones con contactos nuevos aparecerán aquí.</EmptyState>
       ) : (
         <>
-          <div className="mb-3 flex items-center justify-between text-sm text-text-muted">
-            <span>
-              {bandeja.total} pendiente{bandeja.total === 1 ? "" : "s"}
-              {bandeja.total > mostrados ? ` · mostrando los ${mostrados} más recientes` : ""}
-            </span>
-            <MarcadorPuntos />
-          </div>
+          <p className="mb-3 text-sm text-text-muted">
+            {bandeja.total} pendiente{bandeja.total === 1 ? "" : "s"}
+            {bandeja.total > mostrados ? ` · mostrando los ${mostrados} más recientes` : ""}
+          </p>
           <div className="space-y-4">
             {bandeja.grupos.map((g) => (
               <section key={g.reunion?.id ?? "sin-reunion"}>
                 <div className="mb-1.5 flex items-start justify-between gap-2">
                   {g.reunion ? (
                     <Link href={hrefReunion(g.reunion)} scroll={false} className="min-w-0 text-sm hover:underline">
-                      <span className="block truncate font-medium text-text-primary">{g.reunion.asunto ?? "(sin asunto)"}</span>
+                      <span className="block truncate font-bold text-text-primary">{g.reunion.asunto ?? "(sin asunto)"}</span>
                       <span className="text-xs text-text-muted">
                         {fmtFecha(g.reunion.fecha)} · {horaCorta(g.reunion.fecha)}
-                        {g.grande ? ` · evento con ${g.reunion.n_externos} externos` : ""}
+                        {g.grande ? ` · ${g.reunion.n_externos} personas de fuera` : ""}
                       </span>
                     </Link>
                   ) : (
-                    <p className="text-sm font-medium text-text-primary">Altas manuales y bolsa común</p>
+                    <p className="text-sm font-bold text-text-primary">Altas manuales y bolsa común</p>
                   )}
                   {g.grande && g.relaciones.length >= 2 ? (
                     <button
                       type="button"
-                      className={`${btn.danger} min-h-9 shrink-0 px-2 text-xs`}
+                      className={`${btn.secondary} min-h-9 shrink-0 px-2 text-[11px]`}
                       disabled={c.pending}
                       onClick={() => c.archivarTodos(g.relaciones.map((r) => r.id))}
                     >
-                      Archivar {g.relaciones.length}
+                      Archivar los {g.relaciones.length}
                     </button>
                   ) : null}
                 </div>
@@ -733,12 +744,12 @@ function BandejaPanel({ bandeja, cerrar }: { bandeja: { grupos: GrupoPendiente[]
                       <li
                         key={r.id}
                         id={`pendiente-${r.id}`}
-                        className={`rounded-md border p-3 ${activo ? "border-icam-gold ring-1 ring-icam-gold/50" : "border-subtle/70"}`}
+                        className={`rounded-[3px] border p-3 ${activo ? "border-icam-gold ring-1 ring-icam-gold/50" : "border-ink/10"}`}
                       >
                         <div className="mb-2 flex items-start gap-3">
                           <Avatar nombre={r.persona.nombre} size="sm" />
                           <div className="min-w-0">
-                            <Link href={`/contactos/${r.persona.id}`} className="font-medium text-text-primary hover:underline">
+                            <Link href={`/contactos/${r.persona.id}`} className="font-bold text-text-primary hover:underline">
                               {r.persona.nombre}
                             </Link>
                             <p className="truncate text-xs text-text-muted">

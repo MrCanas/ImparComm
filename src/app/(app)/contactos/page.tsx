@@ -16,14 +16,14 @@ export default async function ContactosPage() {
   return (
     <>
       <PageHeader
-        title="Mis contactos"
-        subtitle="Personas externas con las que te has reunido o que has añadido."
+        eyebrow="Contactos"
+        title="Mis"
+        em="contactos"
+        subtitle="Las personas de fuera de Impar con las que te has reunido o que has añadido tú. Pulsa una para ver sus notas y su historial."
         actions={
-          <div className="hidden lg:block">
-            <Link href="/contactos/nuevo" className={btn.primary}>
-              <Icon name="plus" className="h-4 w-4" /> Añadir contacto
-            </Link>
-          </div>
+          <Link href="/contactos/nuevo" className={btn.primary}>
+            <Icon name="plus" className="h-4 w-4" /> Añadir contacto
+          </Link>
         }
       />
       <ContactList relaciones={relaciones} etiquetas={etiquetas} />

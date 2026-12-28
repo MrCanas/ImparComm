@@ -1,24 +1,52 @@
 @import "tailwindcss";
 @config "../../tailwind.config.js";
 
+/* Sistema visual de Impar Capital, el mismo del portal del empleado (Impar
+   Team): crema dominante, negro y azul, dorado como acento; Baskerville en
+   mayúsculas para titulares y Lato para el texto; radios cortos y líneas finas. */
+
 :root {
-  --background: #f5f5f5;
-  --foreground: #2c2c2c;
+  --background: #f6f5f4;
+  --foreground: #2b2b2b;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-lato);
+  --font-serif: var(--font-baskervville);
 }
 
 body {
-  background: var(--background);
+  background: #e2deda;
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: var(--font-lato), "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Fondo de marca (sombras de ventana sobre papel): una capa fija que no se
+   desplaza con el contenido. Solo en la app y el login (`.con-textura`). */
+.con-textura::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #f6f5f4;
+  background-image: url("/marca/fondo/fondo-1440.jpg");
+  background-image: image-set(
+    url("/marca/fondo/fondo-1440.webp") type("image/webp") 1x,
+    url("/marca/fondo/fondo-2880.webp") type("image/webp") 2x,
+    url("/marca/fondo/fondo-1440.jpg") type("image/jpeg") 1x,
+    url("/marca/fondo/fondo-2880.jpg") type("image/jpeg") 2x
+  );
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center top;
 }
 
 /* Inputs a 16px en móvil: por debajo, iOS hace zoom al enfocar. */
@@ -28,6 +56,11 @@ body {
   textarea {
     font-size: 16px;
   }
+}
+
+:focus-visible {
+  outline: 2px solid #1c2e69;
+  outline-offset: 2px;
 }
 
 .pb-safe {
@@ -46,11 +79,97 @@ body {
   display: none;
 }
 
-/* ─── Animaciones de respuesta ─────────────────────────────────────────── */
+/* ─── Tipografía editorial ─────────────────────────────────────────────── */
+
+/* Los titulares en Baskerville van siempre en mayúsculas (norma de marca). */
+.titular {
+  font-family: var(--font-baskervville), Baskerville, Georgia, serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.12;
+  color: #0a0a0a;
+}
+
+.titular em {
+  font-style: italic;
+  color: #1c2e69;
+}
+
+.titular-hero { font-size: clamp(30px, 4.4vw, 50px); }
+.titular-pagina { font-size: clamp(24px, 3vw, 36px); }
+.titular-seccion { font-size: clamp(19px, 2vw, 23px); line-height: 1.2; }
+.titular-tarjeta { font-size: 17px; line-height: 1.25; }
+
+/* Rótulo: mayúsculas pequeñas con mucho aire. */
+.rotulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: #6a6a6a;
+}
+
+.rotulo-marca::before {
+  content: "";
+  width: 14px;
+  height: 1px;
+  background: #9b7f57;
+}
+
+.cifra {
+  font-family: var(--font-baskervville), Baskerville, Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  color: #1c2e69;
+  line-height: 1;
+}
+
+/* ─── Navegación de cabecera ───────────────────────────────────────────── */
+
+.nav-enlace {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 64px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #6a6a6a;
+  transition: color 0.22s ease;
+}
+
+.nav-enlace::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  height: 1px;
+  background: #9b7f57;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s var(--ease);
+}
+
+.nav-enlace:hover,
+.nav-enlace[aria-current="page"] {
+  color: #0a0a0a;
+}
+
+.nav-enlace[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+/* ─── Movimiento: calmado ──────────────────────────────────────────────── */
 
 @keyframes fx-pop {
   0% { transform: scale(1); }
-  40% { transform: scale(1.18); }
+  40% { transform: scale(1.12); }
   100% { transform: scale(1); }
 }
 
@@ -60,11 +179,6 @@ body {
   40%, 80% { transform: translateX(6px); }
 }
 
-@keyframes fx-shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(200%); }
-}
-
 @keyframes fx-float-up {
   0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
   15% { opacity: 1; transform: translate(-50%, -12px) scale(1.1); }
@@ -72,32 +186,35 @@ body {
 }
 
 @keyframes fx-pulse-gold {
-  0% { box-shadow: 0 0 0 0 rgb(184 150 96 / 0.55); }
-  100% { box-shadow: 0 0 0 14px rgb(184 150 96 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(155 127 87 / 0.55); }
+  100% { box-shadow: 0 0 0 14px rgb(155 127 87 / 0); }
 }
 
 @keyframes fx-flame {
   0%, 100% { transform: scale(1) rotate(-2deg); }
-  50% { transform: scale(1.12) rotate(3deg); }
+  50% { transform: scale(1.08) rotate(2deg); }
+}
+
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-pop { animation: fx-pop 0.45s ease-out; }
 .animate-shake { animation: fx-shake 0.45s ease-in-out; }
 .animate-pulse-gold { animation: fx-pulse-gold 0.9s ease-out; }
-.animate-flame { animation: fx-flame 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.animate-flame { animation: fx-flame 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
 
+/* Entrada escalonada: `--i` = índice del elemento. */
+.fx-rise {
+  animation: fx-rise 0.42s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* Se conserva la clase, sin brillo: las barras de progreso son lisas. */
 .fx-shimmer {
   position: relative;
   overflow: hidden;
-}
-
-.fx-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
-  animation: fx-shimmer 2.4s ease-in-out infinite;
 }
 
 .fx-float-up {
@@ -109,13 +226,13 @@ body {
 
 /* Tarjetas que se levantan al pasar el ratón. */
 .fx-lift {
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease), border-color 0.22s ease;
 }
 
 @media (hover: hover) {
   .fx-lift:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px -12px rgb(30 42 86 / 0.35);
+    transform: translateY(-3px);
+    box-shadow: 0 1px 2px rgb(28 46 105 / 0.06), 0 14px 36px -18px rgb(28 46 105 / 0.28);
   }
 }
 
@@ -125,4 +242,5 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .fx-rise { animation: none; opacity: 1; transform: none; }
 }

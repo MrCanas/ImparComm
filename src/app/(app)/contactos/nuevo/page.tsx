@@ -7,8 +7,10 @@ export default function NuevoContactoPage() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader
-        title="Añadir contacto"
-        subtitle="Para comidas o encuentros fuera del calendario. Si la persona ya existe (mismo email), se enlaza contigo."
+        eyebrow="Contactos"
+        title="Añadir"
+        em="contacto"
+        subtitle="Para alguien que conociste fuera del calendario: una comida, un evento… Si ya existe en Impar (mismo correo), se enlaza contigo."
       />
       <AltaContactoForm />
     </div>

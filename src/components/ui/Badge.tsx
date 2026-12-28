@@ -4,17 +4,17 @@ export type BadgeTone = "navy" | "gold" | "muted" | "green" | "red" | "outline";
 
 const TONES: Record<BadgeTone, string> = {
   navy: "bg-icam-900/10 text-icam-900",
-  gold: "bg-icam-gold/15 text-[#7d6235]",
-  muted: "bg-subtle text-text-muted",
-  green: "bg-emerald-50 text-emerald-700",
-  red: "bg-red-50 text-red-700",
-  outline: "border border-dashed border-icam-gold/60 text-[#7d6235]",
+  gold: "bg-icam-gold/15 text-icam-gold-hover",
+  muted: "bg-linen text-text-muted",
+  green: "bg-ok-soft text-ok",
+  red: "bg-danger-soft text-danger",
+  outline: "border border-dashed border-icam-gold/60 text-icam-gold-hover",
 };
 
 export function Badge({ tone = "navy", children }: { tone?: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}
+      className={`inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-[0.04em] ${TONES[tone]}`}
     >
       {children}
     </span>

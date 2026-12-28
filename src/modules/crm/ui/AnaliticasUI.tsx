@@ -1,58 +1,28 @@
 "use client";
 
-import { motion } from "motion/react";
-import Link from "next/link";
-
 import { AreaTrend, BarRanking, ColumnasDobles, DonutChart, Funnel, Heatmap } from "@/components/charts/Charts";
 import { AnimatedNumber } from "@/components/fx/AnimatedNumber";
+import { ProgressBar } from "@/components/fx/Progress";
 import { Reveal } from "@/components/fx/Reveal";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { SectionTitle } from "@/components/ui/PageHeader";
+import { Segmented } from "@/components/ui/Segmented";
 import { card } from "@/components/ui/styles";
 import type { StatsEmpleado, StatsEquipo } from "@/modules/crm/data";
 import { RANGOS_ANALITICAS as RANGOS } from "@/modules/crm/types";
 import type { Objetivo } from "@/modules/crm/gamificacion";
 import { ListaObjetivos, ResumenActividad } from "@/modules/crm/ui/Actividad";
 
-function Segmentos<T extends string | number>({
-  opciones,
-  actual,
-  href,
-  id,
-}: {
-  opciones: { valor: T; label: string }[];
-  actual: T;
-  href: (v: T) => string;
-  id: string;
-}) {
-  return (
-    <div className="inline-flex rounded-lg bg-subtle/70 p-1">
-      {opciones.map((o) => (
-        <Link
-          key={String(o.valor)}
-          href={href(o.valor)}
-          scroll={false}
-          aria-current={o.valor === actual ? "page" : undefined}
-          className={`relative min-h-9 rounded-md px-3 py-1.5 text-sm font-medium ${o.valor === actual ? "text-icam-900" : "text-text-muted hover:text-text-primary"}`}
-        >
-          {o.valor === actual ? <motion.span layoutId={id} className="absolute inset-0 rounded-md bg-card shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 35 }} /> : null}
-          <span className="relative">{o.label}</span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 function Kpi({ titulo, valor, sub, icon, i }: { titulo: string; valor: number; sub: string; icon: IconName; i: number }) {
   return (
     <Reveal index={i} className={`${card} fx-lift p-4`}>
-      <p className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-text-muted">
+      <p className="rotulo flex w-full items-center justify-between">
         {titulo} <Icon name={icon} className="h-4 w-4 text-icam-gold" />
       </p>
-      <p className="mt-1 text-3xl font-semibold text-text-primary">
+      <p className="cifra mt-3 text-4xl">
         <AnimatedNumber value={valor} />
       </p>
-      <p className="text-xs text-text-muted">{sub}</p>
+      <p className="mt-2 text-[13px] text-text-muted">{sub}</p>
     </Reveal>
   );
 }
@@ -66,6 +36,7 @@ export function Analiticas({
   hoy,
   resumen,
   userId,
+  puntos,
 }: {
   rango: number;
   vista: "yo" | "equipo";
@@ -75,6 +46,7 @@ export function Analiticas({
   hoy: string;
   resumen: { racha: number; mejorRacha: number; posicion: number; totalEquipo: number; objetivos: Objetivo[] };
   userId: string;
+  puntos: { total: number; porBono: number; haciaSiguiente: number; importeBono: number; conseguidos: number };
 }) {
   const href = (r: number, v: string = vista) => `/analiticas?rango=${r}${v === "equipo" ? "&vista=equipo" : ""}`;
   const suma = (k: "contactados" | "clasificados" | "incluidos") => stats.serie.reduce((s, d) => s + Number(d[k]), 0);
@@ -83,19 +55,18 @@ export function Analiticas({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {esAdmin ? (
-          <Segmentos
-            id="vista"
-            actual={vista}
-            href={(v) => href(rango, v)}
-            opciones={[
-              { valor: "yo", label: "Mi actividad" },
-              { valor: "equipo", label: "Equipo" },
+          <Segmented
+            label="De quién"
+            value={vista}
+            options={[
+              { key: "yo", label: "Mi actividad", href: href(rango, "yo") },
+              { key: "equipo", label: "Equipo", href: href(rango, "equipo") },
             ]}
           />
         ) : (
           <span />
         )}
-        <Segmentos id="rango" actual={rango} href={(r) => href(r)} opciones={RANGOS.map((r) => ({ valor: r, label: `${r} días` }))} />
+        <Segmented label="Periodo" value={String(rango)} options={RANGOS.map((r) => ({ key: String(r), label: `Últimos ${r} días`, href: href(r) }))} />
       </div>
 
       {vista === "equipo" && equipo ? (
@@ -104,9 +75,28 @@ export function Analiticas({
         <>
           <ResumenActividad {...resumen} />
 
+          <section className={`${card} p-5`}>
+            <SectionTitle>Puntos y bonos</SectionTitle>
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+              <p>
+                <span className="cifra text-5xl">
+                  <AnimatedNumber value={puntos.total} />
+                </span>
+                <span className="ml-2 text-xs font-bold uppercase tracking-[0.18em] text-icam-gold-hover">puntos</span>
+              </p>
+              <div className="min-w-[14rem] flex-1">
+                <ProgressBar value={puntos.haciaSiguiente / puntos.porBono} className="h-1.5" label="Progreso hacia el próximo bono" />
+                <p className="mt-2 text-sm text-text-muted">
+                  Te faltan {puntos.porBono - puntos.haciaSiguiente} para un bono de {puntos.importeBono} € · {puntos.conseguidos} conseguido
+                  {puntos.conseguidos === 1 ? "" : "s"}. Ganas 1 punto por cada contacto que clasificas.
+                </p>
+              </div>
+            </div>
+          </section>
+
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi i={0} titulo="Contactados" valor={suma("contactados")} sub={`en hitos · ${rango} días`} icon="check" />
-            <Kpi i={1} titulo="Clasificados" valor={suma("clasificados")} sub={`por clasificar → clasificados · ${rango} días`} icon="cards" />
+            <Kpi i={1} titulo="Clasificados" valor={suma("clasificados")} sub={`contactos nuevos etiquetados · ${rango} días`} icon="cards" />
             <Kpi i={2} titulo="Invitados" valor={suma("incluidos")} sub={`a hitos · ${rango} días`} icon="mail" />
             <Kpi i={3} titulo="Récord diario" valor={stats.totales.max_contactos_dia} sub="contactos en un día" icon="fire" />
           </div>
@@ -130,7 +120,7 @@ export function Analiticas({
               <DonutChart data={stats.canales.map((c) => ({ name: c.canal, value: Number(c.n) }))} centro="contactos" />
             </section>
             <section className={`${card} p-4`}>
-              <SectionTitle>Tus hitos · invitados → contactados</SectionTitle>
+              <SectionTitle>Tus hitos · de invitados a contactados</SectionTitle>
               <Funnel items={stats.hitos.slice(0, 6).map((h) => ({ ...h, incluidos: Number(h.incluidos), contactados: Number(h.contactados) }))} />
             </section>
           </div>
@@ -140,7 +130,7 @@ export function Analiticas({
             <Heatmap dias={stats.dias_activos} hoy={hoy} />
           </section>
 
-          <section>
+          <section id="objetivos" className="scroll-mt-24">
             <SectionTitle>Objetivos</SectionTitle>
             <ListaObjetivos objetivos={resumen.objetivos} />
           </section>

@@ -78,8 +78,8 @@ export function EventoForm({ evento }: { evento?: Evento }) {
         </div>
       </div>
 
-      <details className="rounded-md border border-subtle p-3">
-        <summary className="cursor-pointer text-sm font-medium text-text-primary">Textos de la página de respuesta</summary>
+      <details className="rounded-[3px] border border-ink/15 p-3">
+        <summary className="cursor-pointer text-sm font-bold text-text-primary">Textos de la página de respuesta</summary>
         <div className="mt-3 grid gap-3">
           <div>
             <label className={label} htmlFor="landing_titulo">Título</label>
@@ -126,8 +126,8 @@ export function EventoForm({ evento }: { evento?: Evento }) {
           Cambiar nombre, fecha o lugar sube la versión de la invitación de calendario (ahora {evento.ics_sequence}): al reenviar la confirmación, los calendarios se actualizan en vez de duplicarse.
         </p>
       ) : null}
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      {ok ? <p className="text-sm text-emerald-700">Guardado.</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {ok ? <p className="text-sm text-ok">Guardado.</p> : null}
       <button type="submit" className={btn.primary} disabled={pendiente}>
         {pendiente ? "Guardando…" : evento ? "Guardar cambios" : "Crear evento"}
       </button>

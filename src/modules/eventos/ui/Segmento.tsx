@@ -135,7 +135,7 @@ export function Segmento({
         Elegir a mano, uno a uno (para el piloto)
       </label>
 
-      <div className="rounded-md bg-page p-3 text-sm">
+      <div className="rounded-[3px] bg-page p-3 text-sm">
         {pendiente && !vista ? <p className="text-text-muted">Calculando…</p> : null}
         {vista ? (
           <>
@@ -143,12 +143,12 @@ export function Segmento({
               <strong className="text-lg text-text-primary">{manual ? (filtro.ids?.length ?? 0) : vista.total}</strong> destinatarios
               {manual ? <span className="text-text-muted"> (marcados de {vista.total} candidatos)</span> : null}
               {vista.yaTratados ? <span className="text-text-muted"> · {vista.yaTratados} ya tratados en este envío</span> : null}
-              {vista.bloqueados.length ? <span className="text-amber-700"> · {vista.bloqueados.length} excluidos (baja, rebote o exclusión)</span> : null}
+              {vista.bloqueados.length ? <span className="text-icam-gold-hover"> · {vista.bloqueados.length} excluidos (baja, rebote o exclusión)</span> : null}
               {pendiente ? <span className="text-text-muted"> · actualizando…</span> : null}
             </p>
             <ul className="mt-2 max-h-72 overflow-auto">
               {(manual ? vista.muestra : vista.muestra.slice(0, 100)).map((m) => (
-                <li key={m.id} className="flex items-center gap-2 border-b border-subtle/40 py-1">
+                <li key={m.id} className="flex items-center gap-2 border-b border-ink/10 py-1">
                   {manual ? (
                     <input
                       type="checkbox"
@@ -177,7 +177,7 @@ export function Segmento({
             ) : null}
           </>
         ) : null}
-        {error ? <p className="text-red-700">{error}</p> : null}
+        {error ? <p className="text-danger">{error}</p> : null}
       </div>
     </div>
   );

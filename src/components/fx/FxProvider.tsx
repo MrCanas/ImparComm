@@ -3,15 +3,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { celebrar, centroDe, type Celebracion } from "@/components/fx/confetti";
+import type { Celebracion } from "@/components/fx/confetti";
 import { Icon, type IconName } from "@/components/ui/Icon";
-
-interface Flotante {
-  id: number;
-  x: number;
-  y: number;
-  texto: string;
-}
 
 interface Aviso {
   id: number;
@@ -39,16 +32,12 @@ export function useFx(): FxApi {
 }
 
 export function FxProvider({ children }: { children: ReactNode }) {
-  const [flotantes, setFlotantes] = useState<Flotante[]>([]);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const seq = useRef(0);
 
-  const flotar = useCallback((texto: string, desde?: Element | null) => {
-    const c = centroDe(desde) ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    const id = ++seq.current;
-    setFlotantes((f) => [...f, { id, texto, ...c }]);
-    window.setTimeout(() => setFlotantes((f) => f.filter((x) => x.id !== id)), 1200);
-  }, []);
+  // Movimiento calmado, como en Impar Team: el «+1» flotante y el confeti ya no
+  // se pintan. Las llamadas se conservan para no tocar la lógica de cada pantalla.
+  const flotar = useCallback((_texto: string, _desde?: Element | null) => {}, []);
 
   const avisar = useCallback((a: Omit<Aviso, "id">) => {
     const id = ++seq.current;
@@ -57,41 +46,31 @@ export function FxProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const api = useMemo<FxApi>(
-    () => ({ flotar, avisar, celebrar: (tipo, desde) => celebrar(tipo, centroDe(desde)) }),
+    () => ({ flotar, avisar, celebrar: (_tipo: Celebracion, _desde?: Element | null) => {} }),
     [flotar, avisar],
   );
 
   return (
     <FxContext.Provider value={api}>
       {children}
-      {flotantes.map((f) => (
-        <span
-          key={f.id}
-          className="fx-float-up rounded-full bg-icam-900 px-2.5 py-1 text-xs font-semibold text-white shadow-lg"
-          style={{ left: f.x, top: f.y - 10 }}
-          aria-hidden="true"
-        >
-          {f.texto}
-        </span>
-      ))}
       <div className="pointer-events-none fixed inset-x-0 top-16 z-[75] flex flex-col items-center gap-2 px-4" aria-live="polite">
         <AnimatePresence>
           {avisos.map((a) => (
             <motion.div
               key={a.id}
               layout
-              initial={{ opacity: 0, y: -24, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -16, scale: 0.95 }}
-              transition={{ type: "spring", stiffness: 420, damping: 28 }}
-              className="flex max-w-sm items-center gap-3 rounded-lg border border-white/10 bg-icam-900 px-4 py-3 text-white shadow-xl"
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="flex max-w-sm items-center gap-3 rounded-[3px] border-l-2 border-icam-gold bg-ink px-4 py-3 text-cream shadow-lift"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-icam-gold/20 text-icam-gold">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream/10 text-icam-gold">
                 <Icon name={a.icon} className="h-4 w-4" />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold">{a.titulo}</span>
-                {a.detalle ? <span className="block text-xs text-white/70">{a.detalle}</span> : null}
+                <span className="block text-sm font-bold">{a.titulo}</span>
+                {a.detalle ? <span className="block text-[13px] text-cream/70">{a.detalle}</span> : null}
               </span>
             </motion.div>
           ))}

@@ -6,15 +6,15 @@
 export function PageSkeleton() {
   return (
     <div className="animate-pulse space-y-4" aria-hidden="true">
-      <div className="h-7 w-64 rounded-md bg-subtle/60" />
+      <div className="h-7 w-64 rounded-[3px] bg-cream" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="h-20 rounded-lg border border-subtle/50 bg-card" />
-        <div className="h-20 rounded-lg border border-subtle/50 bg-card" />
-        <div className="h-20 rounded-lg border border-subtle/50 bg-card" />
-        <div className="h-20 rounded-lg border border-subtle/50 bg-card" />
+        <div className="h-20 rounded-lg bg-card/80" />
+        <div className="h-20 rounded-lg bg-card/80" />
+        <div className="h-20 rounded-lg bg-card/80" />
+        <div className="h-20 rounded-lg bg-card/80" />
       </div>
-      <div className="h-72 rounded-lg border border-subtle/50 bg-card" />
-      <div className="h-48 rounded-lg border border-subtle/50 bg-card" />
+      <div className="h-72 rounded-lg bg-card/80" />
+      <div className="h-48 rounded-lg bg-card/80" />
     </div>
   );
 }

@@ -70,7 +70,7 @@ export function Importador({ eventoId }: { eventoId: string }) {
   return (
     <div className={`${card} space-y-4 p-4`}>
       <div>
-        <p className="font-medium text-text-primary">Importar invitados</p>
+        <p className="font-bold text-text-primary">Importar invitados</p>
         <p className="text-sm text-text-muted">
           Sube un CSV (exportado de Zoho o de Excel como «CSV UTF-8») o pega las celdas copiadas de Excel. Nada se guarda hasta que pulses «Confirmar carga».
         </p>
@@ -119,20 +119,20 @@ export function Importador({ eventoId }: { eventoId: string }) {
       ) : null}
 
       {resumen ? (
-        <div className="space-y-3 rounded-md bg-page p-3 text-sm">
-          <p className="font-medium text-text-primary">Informe previo (aún no se ha guardado nada)</p>
+        <div className="space-y-3 rounded-[3px] bg-page p-3 text-sm">
+          <p className="font-bold text-text-primary">Informe previo (aún no se ha guardado nada)</p>
           <ul className="grid gap-1 sm:grid-cols-2">
             <li>Filas leídas: <strong>{resumen.totalFilas}</strong></li>
-            <li className="text-emerald-700">Se añadirán: <strong>{resumen.nuevos}</strong></li>
+            <li className="text-ok">Se añadirán: <strong>{resumen.nuevos}</strong></li>
             <li>Ya estaban en el evento: <strong>{resumen.yaEnEvento}</strong></li>
             <li>Duplicados dentro del fichero (se ignoran): <strong>{resumen.duplicados.length}</strong></li>
-            <li className={resumen.invalidos.length ? "text-red-700" : ""}>Emails no válidos (se descartan): <strong>{resumen.invalidos.length}</strong></li>
-            <li className={resumen.sinMx.length ? "text-red-700" : ""}>Dominios que no reciben correo (se descartan): <strong>{resumen.sinMx.length}</strong></li>
-            <li className={resumen.deBaja.length ? "text-amber-700" : ""}>Dados de baja (se importan, pero no recibirán nada): <strong>{resumen.deBaja.length}</strong></li>
-            <li className={resumen.genericos.length ? "text-amber-700" : ""}>Direcciones genéricas (info@…): <strong>{resumen.genericos.length}</strong></li>
+            <li className={resumen.invalidos.length ? "text-danger" : ""}>Emails no válidos (se descartan): <strong>{resumen.invalidos.length}</strong></li>
+            <li className={resumen.sinMx.length ? "text-danger" : ""}>Dominios que no reciben correo (se descartan): <strong>{resumen.sinMx.length}</strong></li>
+            <li className={resumen.deBaja.length ? "text-icam-gold-hover" : ""}>Dados de baja (se importan, pero no recibirán nada): <strong>{resumen.deBaja.length}</strong></li>
+            <li className={resumen.genericos.length ? "text-icam-gold-hover" : ""}>Direcciones genéricas (info@…): <strong>{resumen.genericos.length}</strong></li>
           </ul>
           {resumen.responsablesDesconocidos.length ? (
-            <p className="text-amber-700">Responsables que no son usuarios de ImparComm (quedarán sin responsable): {resumen.responsablesDesconocidos.join(", ")}</p>
+            <p className="text-icam-gold-hover">Responsables que no son usuarios de ImparComm (quedarán sin responsable): {resumen.responsablesDesconocidos.join(", ")}</p>
           ) : null}
           <Detalle titulo="Emails no válidos" filas={resumen.invalidos.map((i) => `Línea ${i.linea}: ${i.valor || "(vacío)"} — ${i.motivo}`)} />
           <Detalle titulo="Dominios sin correo" filas={resumen.sinMx.map((s) => s.email)} />
@@ -144,8 +144,8 @@ export function Importador({ eventoId }: { eventoId: string }) {
           </button>
         </div>
       ) : null}
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      {hecho ? <p className="text-sm text-emerald-700">{hecho}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {hecho ? <p className="text-sm text-ok">{hecho}</p> : null}
     </div>
   );
 }

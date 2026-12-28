@@ -36,12 +36,12 @@ interface TipPayload {
 function Tip({ active, payload, label, fecha }: { active?: boolean; payload?: TipPayload[]; label?: string | number; fecha?: boolean }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-subtle bg-card px-3 py-2 text-xs shadow-lg">
-      {label !== undefined ? <p className="mb-1 font-semibold text-text-primary">{fecha ? fechaCorta(String(label)) : label}</p> : null}
+    <div className="rounded-lg border border-ink/15 bg-card px-3 py-2 text-xs shadow-sheet">
+      {label !== undefined ? <p className="mb-1 font-bold text-text-primary">{fecha ? fechaCorta(String(label)) : label}</p> : null}
       {payload.map((p) => (
         <p key={String(p.name)} className="flex items-center gap-2 text-text-body">
           <span className="h-2 w-2 rounded-full" style={{ background: p.color }} aria-hidden="true" />
-          {p.name}: <span className="font-semibold tabular-nums">{nf(Number(p.value))}</span>
+          {p.name}: <span className="font-bold tabular-nums">{nf(Number(p.value))}</span>
         </p>
       ))}
     </div>
@@ -55,7 +55,7 @@ function Leyenda({ items }: { items: { label: string; color: string; value?: num
         <li key={i.label} className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: i.color }} aria-hidden="true" />
           {i.label}
-          {i.value !== undefined ? <span className="font-semibold tabular-nums text-text-primary">{nf(i.value)}</span> : null}
+          {i.value !== undefined ? <span className="font-bold tabular-nums text-text-primary">{nf(i.value)}</span> : null}
         </li>
       ))}
     </ul>
@@ -158,7 +158,7 @@ export function DonutChart({ data, centro, height = 190 }: { data: { name: strin
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-semibold tabular-nums text-text-primary">{nf(activo !== null ? datos[activo].value : total)}</span>
+          <span className="text-2xl font-bold tabular-nums text-text-primary">{nf(activo !== null ? datos[activo].value : total)}</span>
           <span className="max-w-[60%] truncate text-[11px] text-text-muted">{activo !== null ? datos[activo].name : (centro ?? "Total")}</span>
         </div>
       </div>
@@ -172,7 +172,7 @@ export function DonutChart({ data, centro, height = 190 }: { data: { name: strin
           >
             <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SERIE[i % SERIE.length] }} aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-text-body">{d.name}</span>
-            <span className="tabular-nums font-semibold text-text-primary">{nf(d.value)}</span>
+            <span className="tabular-nums font-bold text-text-primary">{nf(d.value)}</span>
             <span className="w-10 text-right text-xs tabular-nums text-text-muted">{Math.round((d.value / total) * 100)} %</span>
           </li>
         ))}
@@ -257,25 +257,25 @@ export function BarRanking({
           key={it.id}
           layout
           transition={{ type: "spring", stiffness: 380, damping: 32 }}
-          className={`rounded-md px-2 py-1.5 ${it.id === destacar ? "bg-icam-gold/10 ring-1 ring-icam-gold/40" : ""}`}
+          className={`rounded-[3px] px-2 py-1.5 ${it.id === destacar ? "bg-icam-gold/10 ring-1 ring-icam-gold/40" : ""}`}
         >
           <div className="mb-1 flex items-center gap-2 text-sm">
             <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
-                idx < 3 ? "bg-icam-900 text-white" : "bg-subtle text-text-muted"
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                idx < 3 ? "bg-icam-900 text-white" : "bg-linen text-text-muted"
               }`}
             >
               {idx + 1}
             </span>
-            <span className="min-w-0 flex-1 truncate font-medium text-text-primary">
+            <span className="min-w-0 flex-1 truncate font-bold text-text-primary">
               {it.nombre}
               {it.id === destacar ? <span className="ml-1 text-xs font-normal text-text-muted">(tú)</span> : null}
             </span>
-            <span className="tabular-nums font-semibold text-text-primary">
+            <span className="tabular-nums font-bold text-text-primary">
               {nf(it.valor)} {unidad ? <span className="text-xs font-normal text-text-muted">{unidad}</span> : null}
             </span>
           </div>
-          <div className="ml-8 h-2 overflow-hidden rounded-full bg-subtle">
+          <div className="ml-8 h-2 overflow-hidden rounded-full bg-linen">
             <motion.div
               className="h-full rounded-full"
               style={{ background: SERIE[0] }}
@@ -301,9 +301,9 @@ export function Funnel({ items }: { items: { id: string; nombre: string; incluid
         return (
           <li key={h.id}>
             <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate font-medium text-text-primary">{h.nombre}</span>
+              <span className="min-w-0 truncate font-bold text-text-primary">{h.nombre}</span>
               <span className="shrink-0 text-xs tabular-nums text-text-muted">
-                <span className="font-semibold text-text-primary">{h.contactados}</span> / {h.incluidos} · {Math.round(pct * 100)} %
+                <span className="font-bold text-text-primary">{h.contactados}</span> / {h.incluidos} · {Math.round(pct * 100)} %
               </span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-[#C9CFEA]">

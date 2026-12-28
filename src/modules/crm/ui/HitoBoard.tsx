@@ -24,6 +24,7 @@ import { Avatar } from "@/components/fx/AvatarStack";
 import { useFx } from "@/components/fx/FxProvider";
 import { ProgressRing } from "@/components/fx/Progress";
 import { Icon } from "@/components/ui/Icon";
+import { HowItWorks } from "@/components/ui/HowItWorks";
 import { Modal } from "@/components/ui/Modal";
 import { btn, card } from "@/components/ui/styles";
 import { fmtFechaCorta } from "@/lib/format";
@@ -52,9 +53,9 @@ type Movimiento =
   | { tipo: "quitar"; personaId: string };
 
 const COLUMNAS: { id: Columna; titulo: string; vacio: string; tono: string }[] = [
-  { id: "candidato", titulo: "Candidatos", vacio: "Sin más candidatos con estas etiquetas", tono: "bg-subtle text-text-muted" },
-  { id: "pte", titulo: "Pendientes", vacio: "Arrastra aquí candidatos para invitarlos", tono: "bg-icam-gold/15 text-[#7d6235]" },
-  { id: "contactado", titulo: "Contactados", vacio: "Arrastra aquí a quien ya hayas contactado", tono: "bg-emerald-50 text-emerald-700" },
+  { id: "candidato", titulo: "Por invitar", vacio: "No quedan contactos tuyos por invitar", tono: "bg-linen text-text-muted" },
+  { id: "pte", titulo: "Por contactar", vacio: "Invita a alguien de la primera columna", tono: "bg-icam-gold/15 text-icam-gold-hover" },
+  { id: "contactado", titulo: "Contactados", vacio: "Aquí irá quien ya hayas contactado", tono: "bg-ok-soft text-ok" },
 ];
 
 const CANAL_KEY = "impar.canal";
@@ -220,12 +221,20 @@ export function HitoBoard({
 
   return (
     <div className="space-y-5">
+      <HowItWorks
+        id="hito"
+        steps={[
+          { title: "Invita", text: "En «Por invitar» están tus contactos. Pulsa «Invitar» en quien quieras avisar." },
+          { title: "Contacta", text: "Llámale o escríbele como prefieras: eso lo haces tú, fuera de aquí." },
+          { title: "Márcalo", text: "Cuando lo hayas hecho, pulsa «Contactado» y di por qué canal." },
+        ]}
+      />
       {/* Marcador del hito */}
       <div className={`${card} flex items-center gap-4 p-4`}>
         <div ref={ringRef} className="rounded-full">
-          <ProgressRing value={pct} size={84} stroke={9} color={pct === 1 ? "#3E9A55" : "#B89660"} label={`${Math.round(pct * 100)} % contactado`}>
+          <ProgressRing value={pct} size={84} stroke={4} color={pct === 1 ? "#2E6B4F" : "#9B7F57"} label={`${Math.round(pct * 100)} % contactado`}>
             <span>
-              <span className="block text-lg font-bold leading-none text-text-primary">
+              <span className="cifra block text-2xl">
                 <AnimatedNumber value={Math.round(pct * 100)} suffix="%" />
               </span>
               <span className="text-[10px] uppercase tracking-wide text-text-muted">hecho</span>
@@ -235,11 +244,11 @@ export function HitoBoard({
         <div className="grid flex-1 grid-cols-3 gap-2 text-center">
           {[
             { n: invitados, t: "Invitados", col: "pte" as const },
-            { n: por("pte").length, t: "Pendientes", col: "pte" as const },
+            { n: por("pte").length, t: "Por contactar", col: "pte" as const },
             { n: contactados, t: "Contactados", col: "contactado" as const },
           ].map((k) => (
             <div key={k.t} data-contador={k.col}>
-              <p className="text-2xl font-semibold text-text-primary">
+              <p className="cifra text-3xl">
                 <AnimatedNumber value={k.n} />
               </p>
               <p className="text-xs text-text-muted">{k.t}</p>
@@ -250,14 +259,14 @@ export function HitoBoard({
 
       {serie.some((s) => s.contactados > 0) ? (
         <div className={`${card} p-4`}>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-text-muted">Contactos por día en este hito</p>
+          <p className="mb-2 rotulo">Contactos por día en este hito</p>
           <AreaTrend data={serie} xKey="dia" series={[{ key: "contactados", label: "Contactados" }]} height={140} />
         </div>
       ) : null}
 
       <AnimatePresence>
         {error ? (
-          <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}
           </motion.p>
         ) : null}
@@ -266,12 +275,12 @@ export function HitoBoard({
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setArrastrando(null)}>
         {/* Móvil y tablet: pestañas (que también aceptan soltar) */}
         <div className="lg:hidden">
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-subtle/70 p-1">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-linen p-1">
             {COLUMNAS.map((c) => (
               <TabDroppable key={c.id} col={c.id} activa={tab === c.id} onClick={() => setTab(c.id)} n={por(c.id).length} titulo={c.titulo} />
             ))}
           </div>
-          <p className="mt-1.5 text-center text-[11px] text-text-muted">Mantén pulsada una tarjeta y suéltala en otra pestaña</p>
+          <p className="mt-1.5 text-center text-xs text-text-muted">Usa los botones de cada tarjeta, o mantenla pulsada y suéltala en otra pestaña.</p>
         </div>
 
         <LayoutGroup>
@@ -284,7 +293,7 @@ export function HitoBoard({
                 n={por(c.id).length}
                 aside={
                   c.id === "candidato" && por("candidato").length > 1 ? (
-                    <button type="button" className="text-xs font-medium text-icam-900 underline" disabled={pending} onClick={() => incluir(por("candidato").map((t) => t.persona.id))}>
+                    <button type="button" className="text-xs font-bold text-icam-900 underline" disabled={pending} onClick={() => incluir(por("candidato").map((t) => t.persona.id))}>
                       Invitar a todos
                     </button>
                   ) : null
@@ -351,7 +360,7 @@ export function HitoBoard({
       </Modal>
 
       {puedeEliminar ? (
-        <div className="border-t border-subtle pt-4">
+        <div className="border-t border-ink/15 pt-4">
           <button
             type="button"
             className={btn.danger}
@@ -382,9 +391,9 @@ function TabDroppable({ col, activa, onClick, n, titulo }: { col: Columna; activ
       type="button"
       onClick={onClick}
       aria-pressed={activa}
-      className={`relative min-h-11 rounded-md text-sm font-medium transition ${isOver ? "scale-105 bg-icam-gold text-white" : activa ? "text-icam-900" : "text-text-muted"}`}
+      className={`relative min-h-11 rounded-[3px] text-sm font-bold transition ${isOver ? "scale-105 bg-icam-gold text-white" : activa ? "text-icam-900" : "text-text-muted"}`}
     >
-      {activa && !isOver ? <motion.span layoutId="hito-tab" className="absolute inset-0 rounded-md bg-card shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 35 }} /> : null}
+      {activa && !isOver ? <motion.span layoutId="hito-tab" className="absolute inset-0 rounded-[3px] bg-card shadow-card" transition={{ type: "spring", stiffness: 500, damping: 35 }} /> : null}
       <span className="relative">
         {titulo} <span className="tabular-nums text-xs opacity-70">{n}</span>
       </span>
@@ -409,13 +418,13 @@ function ColumnaDroppable({
   return (
     <section
       ref={setNodeRef}
-      className={`${visibleMovil ? "block" : "hidden"} rounded-xl border-2 p-2 transition-colors lg:block ${
-        isOver ? "border-icam-gold bg-icam-gold/10" : "border-transparent bg-subtle/40"
+      className={`${visibleMovil ? "block" : "hidden"} rounded-lg border-2 p-2 transition-colors lg:block ${
+        isOver ? "border-icam-gold bg-icam-gold/10" : "border-transparent bg-linen/70"
       }`}
       aria-label={def.titulo}
     >
       <header className="mb-2 flex items-center justify-between gap-2 px-1">
-        <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <h3 className="flex items-center gap-2 rotulo">
           {def.titulo}
           <motion.span key={n} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${def.tono}`}>
             {n}
@@ -425,7 +434,7 @@ function ColumnaDroppable({
       </header>
       <ul className="min-h-24 space-y-2">
         {children}
-        {n === 0 ? <li className="rounded-lg border border-dashed border-subtle px-3 py-6 text-center text-xs text-text-muted">{def.vacio}</li> : null}
+        {n === 0 ? <li className="rounded-lg border border-dashed border-ink/15 px-3 py-6 text-center text-xs text-text-muted">{def.vacio}</li> : null}
       </ul>
     </section>
   );
@@ -441,8 +450,8 @@ function ZonaQuitar({ visible }: { visible: boolean }) {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 30 }}
-          className={`fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm items-center justify-center gap-2 rounded-xl border-2 border-dashed py-4 text-sm font-medium shadow-lg lg:bottom-8 ${
-            isOver ? "border-red-500 bg-red-500 text-white" : "border-red-300 bg-card text-red-700"
+          className={`fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm items-center justify-center gap-2 rounded-lg border-2 border-dashed py-4 text-sm font-bold shadow-sheet lg:bottom-8 ${
+            isOver ? "border-danger bg-danger-soft0 text-white" : "border-danger/40 bg-card text-danger"
           }`}
         >
           <Icon name="x" className="h-4 w-4" /> Suelta aquí para quitar del hito
@@ -457,7 +466,7 @@ function CabeceraTarjeta({ t }: { t: Tarjeta }) {
     <div className="flex items-center gap-3">
       <Avatar nombre={t.persona.nombre} size="h-9 w-9 text-xs" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-text-primary">{t.persona.nombre}</span>
+        <span className="block truncate text-sm font-bold text-text-primary">{t.persona.nombre}</span>
         <span className="block truncate text-xs text-text-muted">
           {[t.persona.cargo, t.persona.empresa?.nombre].filter(Boolean).join(" · ") || t.persona.email || t.persona.telefono}
         </span>
@@ -499,7 +508,7 @@ function TarjetaDraggable({
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
       data-card={t.persona.id}
-      className={`${card} fx-lift p-3 ${sacudir ? "animate-shake ring-2 ring-red-300" : ""} ${t.col === "contactado" ? "border-l-4 border-l-emerald-500" : t.col === "pte" ? "border-l-4 border-l-icam-gold" : ""}`}
+      className={`${card} fx-lift p-3 ${sacudir ? "animate-shake ring-2 ring-danger/40" : ""} ${t.col === "contactado" ? "border-l-2 border-l-ok" : t.col === "pte" ? "border-l-2 border-l-icam-gold" : ""}`}
     >
       <div className="flex items-start gap-2">
         <button
@@ -527,8 +536,8 @@ function TarjetaDraggable({
 
       {t.col === "pte" ? (
         <div className="mt-2 flex items-center justify-end gap-2">
-          <button type="button" aria-label="Quitar del hito" className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-page" disabled={pending} onClick={onQuitar}>
-            <Icon name="x" className="h-4 w-4" />
+          <button type="button" className="min-h-9 rounded-[3px] px-2 text-[13px] text-text-muted underline-offset-2 hover:text-ink hover:underline" disabled={pending} onClick={onQuitar}>
+            Quitar del hito
           </button>
           <button type="button" className={`${btn.primary} min-h-9 px-3`} disabled={pending} onClick={onContactar}>
             <Icon name="check" className="h-4 w-4" /> Contactado
@@ -544,15 +553,15 @@ function TarjetaDraggable({
             {m.zoho_estado === "ok" ? " · En Zoho" : ""}
           </p>
           {m.zoho_estado === "error" ? (
-            <span className="flex items-center justify-between gap-2 rounded-md bg-red-50 px-2 py-1 text-xs text-red-700">
+            <span className="flex items-center justify-between gap-2 rounded-[3px] bg-danger-soft px-2 py-1 text-xs text-danger">
               <span className="truncate" title={m.zoho_error ?? undefined}>No se pudo pasar a Zoho</span>
-              <button type="button" className="min-h-8 shrink-0 font-medium underline" disabled={pending} onClick={onZoho}>
+              <button type="button" className="min-h-8 shrink-0 font-bold underline" disabled={pending} onClick={onZoho}>
                 Reintentar
               </button>
             </span>
           ) : null}
           <div className="flex justify-end">
-            <button type="button" className="min-h-8 text-xs font-medium text-text-muted underline" disabled={pending} onClick={onPendiente}>
+            <button type="button" className="min-h-8 text-xs font-bold text-text-muted underline" disabled={pending} onClick={onPendiente}>
               Volver a Pte
             </button>
           </div>

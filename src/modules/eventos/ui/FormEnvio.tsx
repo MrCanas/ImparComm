@@ -76,7 +76,7 @@ export function FormEnvio({
         </div>
       </div>
       <Segmento eventoId={eventoId} envioId={envio?.id ?? null} filtro={filtro} onChange={setFiltro} etiquetas={etiquetas} origenes={origenes} />
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
       <button type="button" className={btn.primary} onClick={guardar} disabled={pendiente}>
         {pendiente ? "Guardando…" : envio ? "Guardar cambios (se aplican al reanudar)" : "Crear envío (no envía nada todavía)"}
       </button>

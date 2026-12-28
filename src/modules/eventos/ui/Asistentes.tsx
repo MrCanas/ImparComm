@@ -32,9 +32,9 @@ export function Asistentes({ invitados, aforo, nombresResponsables }: { invitado
         <button type="button" className={btn.primary} onClick={() => exportar(si, "asistentes-confirmados.csv")}>Exportar confirmados (lista de puerta)</button>
         <button type="button" className={btn.secondary} onClick={() => exportar([...si, ...quizas], "asistentes-si-y-quizas.csv")}>Exportar sí + quizás</button>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-subtle/60 bg-card">
+      <div className="overflow-x-auto rounded-lg border border-ink/10 bg-card">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-page text-left text-xs uppercase tracking-wider text-text-muted">
+          <thead className="bg-page text-left rotulo">
             <tr>
               <th className="px-3 py-2">Invitado</th>
               <th className="px-3 py-2">Acompañante</th>
@@ -45,9 +45,9 @@ export function Asistentes({ invitados, aforo, nombresResponsables }: { invitado
           </thead>
           <tbody>
             {[...si, ...quizas].map((i) => (
-              <tr key={i.id} className="border-t border-subtle/50">
+              <tr key={i.id} className="border-t border-ink/10">
                 <td className="px-3 py-2">
-                  <p className="font-medium text-text-primary">{i.nombre ?? i.email} {i.respuesta === "quizas" ? <span className="text-xs text-amber-700">(quizás)</span> : null}</p>
+                  <p className="font-bold text-text-primary">{i.nombre ?? i.email} {i.respuesta === "quizas" ? <span className="text-xs text-icam-gold-hover">(quizás)</span> : null}</p>
                   <p className="text-xs text-text-muted">{i.empresa}</p>
                 </td>
                 <td className="px-3 py-2">{i.acompanante ? i.acompanante_nombre || "Sí (sin nombre)" : "—"}</td>
@@ -66,8 +66,8 @@ export function Asistentes({ invitados, aforo, nombresResponsables }: { invitado
 function Cifra({ t, v, sub, alerta }: { t: string; v: number; sub?: string; alerta?: boolean }) {
   return (
     <div className={`${card} p-3`}>
-      <p className="text-xs uppercase tracking-wider text-text-muted">{t}</p>
-      <p className={`mt-1 text-2xl font-semibold ${alerta ? "text-red-700" : "text-text-primary"}`}>{v}</p>
+      <p className="rotulo">{t}</p>
+      <p className={`mt-1 text-2xl font-bold ${alerta ? "text-danger" : "text-text-primary"}`}>{v}</p>
       {sub ? <p className="text-xs text-text-muted">{sub}</p> : null}
     </div>
   );

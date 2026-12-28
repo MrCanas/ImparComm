@@ -30,18 +30,17 @@ export function KPICard({
 }: KPICardProps) {
   const contenido = (
     <>
-      <div className={`h-[3px] ${highlight ? "bg-gradient-to-r from-icam-gold to-[#D9C29A]" : "bg-icam-900"}`} />
-      <div className="p-3 sm:p-4 min-w-0">
-        <p className="text-xs font-medium text-text-muted uppercase tracking-wider">{title}</p>
-        <p className="mt-2 text-xl sm:text-2xl lg:text-3xl font-semibold text-text-primary break-words leading-tight hyphens-auto">
+      <div className="p-4 sm:p-5 min-w-0">
+        <p className={`rotulo ${highlight ? "!text-icam-gold-hover" : ""}`}>{title}</p>
+        <p className="cifra mt-3 text-3xl sm:text-4xl break-words hyphens-auto">
           {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
         </p>
-        <p className="mt-1 text-sm text-text-muted leading-snug">{subtitle}</p>
+        <p className="mt-2 text-[13px] text-text-muted leading-snug">{subtitle}</p>
       </div>
     </>
   );
 
-  const clases = "fx-lift bg-card rounded-lg border border-subtle/50 shadow-sm overflow-hidden min-w-0";
+  const clases = "fx-lift bg-card rounded-lg border border-ink/[0.06] shadow-card overflow-hidden min-w-0";
 
   if (!onClick) return <article className={clases}>{contenido}</article>;
 

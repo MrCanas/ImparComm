@@ -37,7 +37,7 @@ export function PlantillasLista({ eventoId, plantillas }: { eventoId: string; pl
             <li key={p.id}>
               <Link href={`/eventos/${eventoId}/plantillas/${p.id}`} className={`${card} block p-4 hover:border-icam-900/30`}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium text-text-primary">{p.nombre}</p>
+                  <p className="font-bold text-text-primary">{p.nombre}</p>
                   <Badge tone="navy">{TIPOS_PLANTILLA.find((t) => t.tipo === p.tipo)?.etiqueta}</Badge>
                 </div>
                 <p className="mt-1 truncate text-sm text-text-muted">{p.asunto}</p>
@@ -72,7 +72,7 @@ export function PlantillasLista({ eventoId, plantillas }: { eventoId: string; pl
           </select>
         </div>
         <button type="button" className={btn.primary} onClick={crear} disabled={pendiente}>Nueva plantilla</button>
-        {error ? <p className="text-sm text-red-700 sm:col-span-4">{error}</p> : null}
+        {error ? <p className="text-sm text-danger sm:col-span-4">{error}</p> : null}
       </div>
     </div>
   );

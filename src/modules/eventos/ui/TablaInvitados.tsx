@@ -101,9 +101,9 @@ export function TablaInvitados({ eventoId, invitados, bajas }: { eventoId: strin
         <button type="button" className={btn.secondary} onClick={() => setNuevo(true)}>Añadir a mano</button>
       </div>
       <p className="text-sm text-text-muted">{filtrados.length} de {invitados.length}</p>
-      <div className="overflow-x-auto rounded-lg border border-subtle/60 bg-card">
+      <div className="overflow-x-auto rounded-lg border border-ink/10 bg-card">
         <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-page text-left text-xs uppercase tracking-wider text-text-muted">
+          <thead className="bg-page text-left rotulo">
             <tr>
               <th className="px-3 py-2">Invitado</th>
               <th className="px-3 py-2">Empresa</th>
@@ -115,9 +115,9 @@ export function TablaInvitados({ eventoId, invitados, bajas }: { eventoId: strin
           </thead>
           <tbody>
             {filtrados.slice(0, 1000).map((i) => (
-              <tr key={i.id} className="cursor-pointer border-t border-subtle/50 hover:bg-page" onClick={() => setFicha(i)}>
+              <tr key={i.id} className="cursor-pointer border-t border-ink/10 hover:bg-linen" onClick={() => setFicha(i)}>
                 <td className="px-3 py-2">
-                  <p className="font-medium text-text-primary">{i.nombre ?? "—"}</p>
+                  <p className="font-bold text-text-primary">{i.nombre ?? "—"}</p>
                   <p className="text-xs text-text-muted">{i.email}</p>
                 </td>
                 <td className="px-3 py-2">{i.empresa ?? ""}</td>
@@ -136,7 +136,7 @@ export function TablaInvitados({ eventoId, invitados, bajas }: { eventoId: strin
         </table>
         {filtrados.length > 1000 ? <p className="p-3 text-sm text-text-muted">Se muestran 1000: usa los filtros o exporta.</p> : null}
       </div>
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <Modal open={ficha !== null} title={ficha?.nombre ?? ficha?.email ?? ""} subtitle={ficha?.email} onClose={() => setFicha(null)} busy={pendiente} width="lg">
         {ficha ? <Ficha invitado={ficha} deBaja={deBaja.has(ficha.email)} pendiente={pendiente} error={error} onAccion={accion} eventoId={eventoId} /> : null}
@@ -149,7 +149,7 @@ export function TablaInvitados({ eventoId, invitados, bajas }: { eventoId: strin
           <input name="empresa" className={input} placeholder="Empresa" />
           <input name="telefono" className={input} placeholder="Teléfono" />
           <input name="etiquetas" className={input} placeholder="Etiquetas (separadas por comas)" />
-          {error ? <p className="text-sm text-red-700">{error}</p> : null}
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
           <button className={btn.primary} disabled={pendiente}>Añadir</button>
         </form>
       </Modal>
@@ -190,8 +190,8 @@ function Ficha({
         <dt className="text-text-muted">Estado</dt><dd>{deBaja ? "Dado de baja" : i.rebotado_en ? `Rebotado: ${i.rebote_motivo ?? ""}` : i.excluido ? `Excluido: ${i.excluido_motivo ?? ""}` : "Activo"}</dd>
       </dl>
 
-      <fieldset className="space-y-2 rounded-md border border-subtle p-3">
-        <legend className="px-1 text-xs uppercase tracking-wider text-text-muted">Registrar respuesta a mano</legend>
+      <fieldset className="space-y-2 rounded-[3px] border border-ink/15 p-3">
+        <legend className="px-1 rotulo">Registrar respuesta a mano</legend>
         <div className="flex gap-3">
           {(["si", "quizas", "no"] as const).map((v) => (
             <label key={v} className="flex items-center gap-1">
@@ -230,7 +230,7 @@ function Ficha({
           </>
         )}
       </div>
-      {error ? <p className="text-red-700">{error}</p> : null}
+      {error ? <p className="text-danger">{error}</p> : null}
     </div>
   );
 }

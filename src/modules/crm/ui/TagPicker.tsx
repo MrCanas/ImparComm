@@ -82,18 +82,18 @@ export function TagPicker({
                 disabled={disabled}
                 aria-pressed={on}
                 onClick={() => (on ? onRemove(e) : onAdd(e))}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition ${
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold transition ${
                   on
-                    ? "bg-icam-900 text-white"
+                    ? "border border-icam-900 bg-icam-900 text-cream"
                     : e.tipo === "general"
-                      ? "border border-subtle bg-card text-text-body hover:border-icam-900"
-                      : "border border-dashed border-icam-gold/70 bg-card text-[#7d6235]"
+                      ? "border border-ink/15 bg-white text-text-body hover:border-icam-900"
+                      : "border border-dashed border-icam-gold/70 bg-card text-icam-gold-hover"
                 }`}
               >
                 {atajos && i < 9 ? (
                   <kbd
                     className={`hidden rounded px-1 font-mono text-[11px] leading-4 [@media(hover:hover)]:inline ${
-                      on ? "bg-white/20 text-white" : "bg-subtle/60 text-text-muted"
+                      on ? "bg-white/20 text-white" : "bg-linen text-text-muted"
                     }`}
                   >
                     {i + 1}
@@ -109,8 +109,8 @@ export function TagPicker({
           {selected.map((e) => (
             <span
               key={e.id}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-full pl-3 pr-1 text-sm font-medium ${
-                e.tipo === "general" ? "bg-icam-900/10 text-icam-900" : "border border-dashed border-icam-gold/70 text-[#7d6235]"
+              className={`inline-flex min-h-8 items-center gap-1 rounded-full pl-3 pr-1 text-sm font-bold ${
+                e.tipo === "general" ? "bg-icam-900/10 text-icam-900" : "border border-dashed border-icam-gold/70 text-icam-gold-hover"
               }`}
             >
               {e.nombre}
@@ -153,7 +153,7 @@ export function TagPicker({
           aria-label="Buscar o crear etiqueta"
         />
         {q.trim() ? (
-          <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-subtle bg-card shadow-lg">
+          <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[3px] border border-ink/15 bg-card shadow-sheet">
             {sugerencias.map((e) => (
               <button
                 key={e.id}
@@ -162,23 +162,23 @@ export function TagPicker({
                   onAdd(e);
                   setQ("");
                 }}
-                className="flex min-h-11 w-full items-center justify-between px-3 text-left text-sm hover:bg-page"
+                className="flex min-h-11 w-full items-center justify-between px-3 text-left text-sm hover:bg-linen"
               >
                 <span>{e.nombre}</span>
                 <span className="text-xs text-text-muted">{e.tipo === "general" ? "General" : "Personal"}</span>
               </button>
             ))}
             {!existeExacta ? (
-              <div className="flex flex-wrap items-center gap-2 border-t border-subtle/60 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-ink/10 px-3 py-2">
                 <button
                   type="button"
                   onClick={() => void crear()}
                   disabled={creando}
-                  className="min-h-9 rounded-md bg-icam-900 px-3 text-sm font-medium text-white disabled:opacity-60"
+                  className="min-h-9 rounded-[3px] bg-icam-900 px-3 text-[13px] font-bold text-cream disabled:opacity-60"
                 >
                   {creando ? "Creando…" : `Crear «${q.trim()}»`}
                 </button>
-                <div className="flex rounded-md border border-subtle text-xs" role="radiogroup" aria-label="Tipo de etiqueta">
+                <div className="flex rounded-[3px] border border-ink/15 text-xs" role="radiogroup" aria-label="Tipo de etiqueta">
                   {(["general", "personal"] as const).map((t) => (
                     <button
                       key={t}
@@ -186,7 +186,7 @@ export function TagPicker({
                       role="radio"
                       aria-checked={tipoNueva === t}
                       onClick={() => setTipoNueva(t)}
-                      className={`min-h-9 px-3 font-medium ${tipoNueva === t ? "bg-icam-900/10 text-icam-900" : "text-text-muted"}`}
+                      className={`min-h-9 px-3 font-bold ${tipoNueva === t ? "bg-icam-900/10 text-icam-900" : "text-text-muted"}`}
                     >
                       {t === "general" ? "General" : "Personal"}
                     </button>

@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getCrm } from "@/lib/db/server";
 import { hoyMadrid } from "@/lib/format";
-import { desdeDias, getMiPosicion, getStatsEmpleado, getStatsEquipo } from "@/modules/crm/data";
+import { desdeDias, getMiPosicion, getPuntos, getStatsEmpleado, getStatsEquipo } from "@/modules/crm/data";
 import { objetivosDe, rachaDe } from "@/modules/crm/gamificacion";
 import { RANGOS_ANALITICAS as RANGOS } from "@/modules/crm/types";
 import { Analiticas } from "@/modules/crm/ui/AnaliticasUI";
@@ -19,9 +19,10 @@ export default async function AnaliticasPage({
   const vista = user.isAdmin && sp.vista === "equipo" ? "equipo" : "yo";
   const desde = desdeDias(rango);
 
-  const [stats, posicion, equipo] = await Promise.all([
+  const [stats, posicion, puntos, equipo] = await Promise.all([
     getStatsEmpleado(db, desde),
     getMiPosicion(db, desdeDias(7)),
+    getPuntos(db),
     vista === "equipo" ? getStatsEquipo(db, desde) : Promise.resolve(null),
   ]);
   const hoy = hoyMadrid();
@@ -29,7 +30,16 @@ export default async function AnaliticasPage({
 
   return (
     <>
-      <PageHeader title="Analíticas" subtitle={vista === "equipo" ? "Actividad del equipo" : "Tu actividad, racha y objetivos"} />
+      <PageHeader
+        eyebrow="Analíticas"
+        title={vista === "equipo" ? "La actividad del" : "Tu"}
+        em={vista === "equipo" ? "equipo" : "actividad"}
+        subtitle={
+          vista === "equipo"
+            ? "Cuánto clasifica, invita y contacta cada persona en el periodo elegido."
+            : "Tu racha, tus objetivos y tus puntos para el bono, y cómo ha ido el periodo elegido."
+        }
+      />
       <Analiticas
         rango={rango}
         vista={vista}
@@ -38,6 +48,7 @@ export default async function AnaliticasPage({
         equipo={equipo}
         hoy={hoy}
         userId={user.id}
+        puntos={{ total: puntos.total, porBono: puntos.porBono, haciaSiguiente: puntos.haciaSiguiente, importeBono: puntos.importeBono, conseguidos: puntos.bonos.length }}
         resumen={{
           racha: racha.actual,
           mejorRacha: racha.mejor,

@@ -87,7 +87,7 @@ export function NotasFeed({
             </button>
           </div>
         ) : null}
-        {error ? <p className="text-sm text-red-700">{error}</p> : null}
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
       </div>
 
       {notas.length === 0 ? (
@@ -145,17 +145,17 @@ function NotaItem({
   const editada = nota.updated_at.slice(0, 16) !== nota.created_at.slice(0, 16);
 
   return (
-    <li className={`rounded-md border px-3 py-2 ${resaltada ? "border-icam-gold/50 bg-icam-gold/5" : "border-subtle/70 bg-page/60"}`}>
+    <li className={`rounded-[3px] border px-3 py-2 ${resaltada ? "border-icam-gold/50 bg-icam-gold/5" : "border-ink/10 bg-linen/60"}`}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs text-text-muted">
-          <span className="font-medium text-text-body">{nota.autor_nombre}</span> · {fmtFechaHora(nota.created_at)}
+          <span className="font-bold text-text-body">{nota.autor_nombre}</span> · {fmtFechaHora(nota.created_at)}
           {editada ? " · editada" : ""}
         </p>
         {editable && !editando ? (
           <div className="-mr-1 -mt-1 flex shrink-0">
             <button
               type="button"
-              className="flex h-8 w-8 items-center justify-center rounded text-text-muted hover:bg-subtle/60 hover:text-text-primary"
+              className="flex h-8 w-8 items-center justify-center rounded text-text-muted hover:bg-linen hover:text-text-primary"
               aria-label="Editar nota"
               title="Editar"
               onClick={() => setEditando(true)}
@@ -164,7 +164,7 @@ function NotaItem({
             </button>
             <button
               type="button"
-              className="flex h-8 w-8 items-center justify-center rounded text-text-muted hover:bg-red-50 hover:text-red-700"
+              className="flex h-8 w-8 items-center justify-center rounded text-text-muted hover:bg-danger-soft hover:text-danger"
               aria-label="Borrar nota"
               title="Borrar"
               disabled={pending}
@@ -202,7 +202,7 @@ function NotaItem({
 
       {mostrarReunion && nota.reunion ? (
         nota.reunion.id === reunionActual ? (
-          <p className="mt-1 text-xs text-[#7d6235]">En esta reunión</p>
+          <p className="mt-1 text-xs text-icam-gold-hover">En esta reunión</p>
         ) : (
           <Link href={hrefReunion(nota.reunion)} className="mt-1 inline-flex items-center gap-1 text-xs text-icam-900 hover:underline">
             <Icon name="calendar" className="h-3 w-3" />
@@ -210,7 +210,7 @@ function NotaItem({
           </Link>
         )
       ) : null}
-      {error ? <p className="mt-1 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="mt-1 text-sm text-danger">{error}</p> : null}
     </li>
   );
 }

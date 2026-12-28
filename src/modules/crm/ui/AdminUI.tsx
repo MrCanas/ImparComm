@@ -42,7 +42,7 @@ function useRun(): [Run, boolean, string] {
 }
 
 function ErrorMsg({ error }: { error: string }) {
-  return error ? <p className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null;
+  return error ? <p className="mb-3 rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null;
 }
 
 // ─── Equipo ──────────────────────────────────────────────────────────────────
@@ -80,15 +80,15 @@ export function ResumenEquipo({ filas }: { filas: ResumenEmpleado[] }) {
           <li key={f.empleado_id} className={`${card} p-3`}>
             <div className="flex items-center justify-between gap-2">
               <span className="min-w-0">
-                <span className="block truncate font-medium text-text-primary">{f.nombre}</span>
+                <span className="block truncate font-bold text-text-primary">{f.nombre}</span>
                 <span className="block truncate text-xs text-text-muted">{f.email}</span>
               </span>
               {!f.activo ? <Badge tone="muted">Baja</Badge> : null}
             </div>
             <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
               {cols.map((c) => (
-                <div key={c.k} className="rounded-md bg-page py-1.5">
-                  <dd className="font-semibold">{String(f[c.k])}</dd>
+                <div key={c.k} className="rounded-[3px] bg-page py-1.5">
+                  <dd className="font-bold">{String(f[c.k])}</dd>
                   <dt className="text-[11px] text-text-muted">{c.t}</dt>
                 </div>
               ))}
@@ -98,24 +98,24 @@ export function ResumenEquipo({ filas }: { filas: ResumenEmpleado[] }) {
       </ul>
       <div className={`${card} hidden overflow-hidden lg:block`}>
         <table className="w-full text-sm">
-          <thead className="border-b border-subtle bg-page/60 text-xs uppercase tracking-wider text-text-muted">
+          <thead className="border-b border-ink/15 bg-linen/60 rotulo">
             <tr>
-              <th className="px-4 py-3 text-left font-medium">Empleado</th>
+              <th className="px-4 py-3 text-left font-bold">Empleado</th>
               {cols.map((c) => (
-                <th key={c.k} className="px-4 py-3 text-right font-medium">{c.t}</th>
+                <th key={c.k} className="px-4 py-3 text-right font-bold">{c.t}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-subtle/60">
+          <tbody className="divide-y divide-ink/10">
             {filas.map((f) => (
               <tr key={f.empleado_id}>
                 <td className="px-4 py-3">
-                  <span className="font-medium text-text-primary">{f.nombre}</span>{" "}
+                  <span className="font-bold text-text-primary">{f.nombre}</span>{" "}
                   {!f.activo ? <Badge tone="muted">Baja</Badge> : null}
                   <span className="block text-xs text-text-muted">{f.email}</span>
                 </td>
                 {cols.map((c) => (
-                  <td key={c.k} className={`px-4 py-3 text-right tabular-nums ${c.k === "vencidas" && f.vencidas > 0 ? "text-red-700 font-medium" : ""}`}>
+                  <td key={c.k} className={`px-4 py-3 text-right tabular-nums ${c.k === "vencidas" && f.vencidas > 0 ? "text-danger font-bold" : ""}`}>
                     {String(f[c.k])}
                   </td>
                 ))}
@@ -142,7 +142,7 @@ export function EtiquetasAdmin({ etiquetas }: { etiquetas: (Etiqueta & { usos: n
       <ErrorMsg error={error} />
       <section>
         <SectionTitle>Etiquetas generales y plazo de recordatorio</SectionTitle>
-        <ul className={`${card} divide-y divide-subtle/60`}>
+        <ul className={`${card} divide-y divide-ink/10`}>
           {generales.map((e) => (
             <PlazoRow key={e.id} e={e} run={run} pending={pending} />
           ))}
@@ -189,7 +189,7 @@ export function EtiquetasAdmin({ etiquetas }: { etiquetas: (Etiqueta & { usos: n
       {personales.length > 0 ? (
         <section>
           <SectionTitle>Etiquetas personales del equipo</SectionTitle>
-          <ul className={`${card} divide-y divide-subtle/60`}>
+          <ul className={`${card} divide-y divide-ink/10`}>
             {personales.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-2 px-4 py-2">
                 <span className="text-sm">
@@ -213,7 +213,7 @@ function PlazoRow({ e, run, pending }: { e: Etiqueta & { usos: number }; run: Ru
   return (
     <li className="flex items-center gap-3 px-4 py-2">
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{e.nombre}</span>
+        <span className="block truncate text-sm font-bold">{e.nombre}</span>
         <span className="text-xs text-text-muted">{e.usos} personas</span>
       </span>
       <input
@@ -304,11 +304,11 @@ export function BonosAdmin({
       <p className="mb-3 text-xs text-text-muted">
         Tarjeta regalo de El Corte Inglés. Es retribución en especie: va en nómina y tributa en IRPF (pendiente de confirmar con la gestoría).
       </p>
-      <ul className={`${card} divide-y divide-subtle/60`}>
+      <ul className={`${card} divide-y divide-ink/10`}>
         {bonos.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">{b.empleado}</span>
+              <span className="block font-bold">{b.empleado}</span>
               <span className="text-xs text-text-muted">{fmtFecha(b.fecha)} · {Number(b.importe).toLocaleString("es-ES")} €</span>
             </span>
             <Badge tone={b.estado === "entregado" ? "green" : b.estado === "anulado" ? "muted" : "gold"}>
@@ -324,7 +324,7 @@ export function BonosAdmin({
                 >
                   {b.estado === "entregado" ? "Marcar pendiente" : "Marcar entregado"}
                 </button>
-                <button type="button" className={`${btn.ghost} min-h-10 px-3 text-red-700`} disabled={pending} onClick={() => setAnular({ id: b.id, empleado: b.empleado })}>
+                <button type="button" className={`${btn.ghost} min-h-10 px-3 text-danger`} disabled={pending} onClick={() => setAnular({ id: b.id, empleado: b.empleado })}>
                   Anular
                 </button>
               </>
@@ -390,10 +390,10 @@ export function PermisosAdmin({ filas }: { filas: { user_id: string; nombre: str
       </form>
       <p className="text-xs text-text-muted">Los superadministradores de icam web dashboard son administradores aquí automáticamente.</p>
       {filas.length > 0 ? (
-        <ul className={`${card} divide-y divide-subtle/60`}>
+        <ul className={`${card} divide-y divide-ink/10`}>
           {filas.map((f) => (
             <li key={f.user_id} className="flex flex-wrap items-center gap-2 px-4 py-3">
-              <span className="min-w-0 flex-1 font-medium">{f.nombre}</span>
+              <span className="min-w-0 flex-1 font-bold">{f.nombre}</span>
               {f.es_admin ? <Badge tone="navy">Admin</Badge> : null}
               {f.ve_bolsa ? <Badge tone="gold">Bolsa común</Badge> : null}
               <button type="button" className={`${btn.ghost} min-h-9 px-3 text-xs`} disabled={pending} onClick={() => run(() => quitarPermiso(f.user_id))}>
@@ -475,15 +475,15 @@ export function IntegracionesAdmin({
   return (
     <div className="space-y-6">
       <ErrorMsg error={error} />
-      {msg ? <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{msg}</p> : null}
+      {msg ? <p className="rounded-[3px] bg-ok-soft px-3 py-2 text-sm text-ok">{msg}</p> : null}
 
       <section>
         <SectionTitle>Estado</SectionTitle>
-        <ul className={`${card} divide-y divide-subtle/60`}>
+        <ul className={`${card} divide-y divide-ink/10`}>
           {filas.map((f) => (
             <li key={f.variable} className="flex flex-wrap items-center gap-2 px-4 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block font-medium text-text-primary">{f.nombre}</span>
+                <span className="block font-bold text-text-primary">{f.nombre}</span>
                 <span className="block text-xs text-text-muted">{f.nota}</span>
               </span>
               <Badge tone={f.listo ? "green" : "muted"}>{f.listo ? "Listo" : "Sin preparar"}</Badge>
@@ -499,7 +499,7 @@ export function IntegracionesAdmin({
       <section className={`${card} p-4`}>
         <SectionTitle>Permisos de la app de Microsoft</SectionTitle>
         {graphError ? (
-          <p className="text-sm text-red-700">{graphError}</p>
+          <p className="text-sm text-danger">{graphError}</p>
         ) : (
           <ul className="space-y-1 text-sm">
             {PERMISOS_NECESARIOS.map((p) => {

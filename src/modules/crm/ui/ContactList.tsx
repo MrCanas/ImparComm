@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Badge, ESTADO_RELACION } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
 import { EmptyState } from "@/components/ui/PageHeader";
+import { Segmented } from "@/components/ui/Segmented";
 import { btn, card, input } from "@/components/ui/styles";
 import { fmtFechaCorta, hoyMadrid } from "@/lib/format";
 import type { Etiqueta, Relacion } from "@/modules/crm/types";
@@ -13,10 +14,10 @@ import type { Etiqueta, Relacion } from "@/modules/crm/types";
 type Filtro = "activos" | "nueva" | "clasificada" | "archivada" | "vencidos";
 
 const FILTROS: { key: Filtro; label: string }[] = [
-  { key: "activos", label: "Activos" },
+  { key: "activos", label: "Todos" },
   { key: "nueva", label: "Por clasificar" },
   { key: "clasificada", label: "Clasificados" },
-  { key: "vencidos", label: "Vencidos" },
+  { key: "vencidos", label: "Toca volver a verse" },
   { key: "archivada", label: "Archivados" },
 ];
 
@@ -66,20 +67,22 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <label className="relative flex-1">
-          <span className="sr-only">Buscar</span>
-          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar por nombre, empresa, email…"
-            className={`${input} pl-9`}
-          />
-        </label>
-        <select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} className={`${input} sm:w-56`} aria-label="Filtrar por etiqueta">
+    <div className="space-y-4">
+      <label className="relative block">
+        <span className="sr-only">Buscar</span>
+        <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-icam-gold" />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Busca a alguien por nombre, empresa o correo…"
+          className={`${input} min-h-[52px] pl-12 text-base shadow-card`}
+        />
+      </label>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <Segmented label="Qué contactos ver" value={filtro} onChange={setFiltro} options={FILTROS.map((f) => ({ ...f, count: conteo[f.key] }))} />
+        <select value={etiqueta} onChange={(e) => setEtiqueta(e.target.value)} className={`${input} min-h-10 lg:w-60`} aria-label="Filtrar por etiqueta">
           <option value="">Todas las etiquetas</option>
           {etiquetas.map((e) => (
             <option key={e.id} value={e.id}>
@@ -90,25 +93,8 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
         </select>
       </div>
 
-      <div className="-mx-3 flex gap-2 overflow-x-auto no-scrollbar px-3 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Estado">
-        {FILTROS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            role="tab"
-            aria-selected={filtro === f.key}
-            onClick={() => setFiltro(f.key)}
-            className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-medium transition ${
-              filtro === f.key ? "bg-icam-900 text-white" : "border border-subtle bg-card text-text-body hover:bg-page"
-            }`}
-          >
-            {f.label} <span className={filtro === f.key ? "text-white/70" : "text-text-muted"}>{conteo[f.key]}</span>
-          </button>
-        ))}
-      </div>
-
       {visibles.length === 0 ? (
-        <EmptyState title="Sin resultados">Prueba con otro filtro o búsqueda.</EmptyState>
+        <EmptyState title="No hay nadie con ese filtro">Prueba a buscar otro nombre o a elegir «Todos».</EmptyState>
       ) : (
         <>
           {/* Móvil y tablet: tarjetas */}
@@ -119,7 +105,7 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
                   <Avatar nombre={r.persona.nombre} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate font-medium text-text-primary">{r.persona.nombre}</span>
+                      <span className="truncate font-bold text-text-primary">{r.persona.nombre}</span>
                       {r.estado !== "clasificada" ? (
                         <Badge tone={ESTADO_RELACION[r.estado].tone}>{ESTADO_RELACION[r.estado].label}</Badge>
                       ) : null}
@@ -145,23 +131,23 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
           {/* Escritorio: tabla */}
           <div className={`${card} hidden overflow-hidden lg:block`}>
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-subtle bg-page/60 text-xs uppercase tracking-wider text-text-muted">
+              <thead className="border-b border-ink/15 text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Persona</th>
-                  <th className="px-4 py-3 font-medium">Empresa</th>
-                  <th className="px-4 py-3 font-medium">Etiquetas</th>
-                  <th className="px-4 py-3 font-medium">Estado</th>
-                  <th className="px-4 py-3 font-medium">Recordatorio</th>
+                  <th className="px-4 py-3 font-bold">Persona</th>
+                  <th className="px-4 py-3 font-bold">Empresa</th>
+                  <th className="px-4 py-3 font-bold">Etiquetas</th>
+                  <th className="px-4 py-3 font-bold">Estado</th>
+                  <th className="px-4 py-3 font-bold">Volver a verse</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-subtle/60">
+              <tbody className="divide-y divide-ink/10">
                 {visibles.map((r) => {
                   const vencido = r.estado === "clasificada" && r.proximo_recordatorio && r.proximo_recordatorio <= hoy;
                   return (
-                    <tr key={r.id} className="group hover:bg-page">
+                    <tr key={r.id} className="group hover:bg-linen">
                       <td className="px-4 py-3">
                         <Link href={`/contactos/${r.persona.id}`} className="block">
-                          <span className="block font-medium text-text-primary group-hover:underline">{r.persona.nombre}</span>
+                          <span className="block font-bold text-text-primary group-hover:underline">{r.persona.nombre}</span>
                           <span className="block text-xs text-text-muted">{r.persona.email ?? r.persona.telefono}</span>
                         </Link>
                       </td>
@@ -179,7 +165,7 @@ export function ContactList({ relaciones, etiquetas }: { relaciones: Relacion[];
                       <td className="px-4 py-3">
                         <Badge tone={ESTADO_RELACION[r.estado].tone}>{ESTADO_RELACION[r.estado].label}</Badge>
                       </td>
-                      <td className={`px-4 py-3 ${vencido ? "font-medium text-red-700" : "text-text-muted"}`}>
+                      <td className={`px-4 py-3 ${vencido ? "font-bold text-danger" : "text-text-muted"}`}>
                         {r.proximo_recordatorio ? fmtFechaCorta(r.proximo_recordatorio) : "—"}
                       </td>
                     </tr>
@@ -199,7 +185,7 @@ export function Avatar({ nombre, size = "md" }: { nombre: string; size?: "sm" | 
   const ini = `${partes[0]?.[0] ?? ""}${partes.length > 1 ? partes[partes.length - 1]![0] : ""}`.toUpperCase();
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full bg-icam-900/10 font-semibold text-icam-900 ${
+      className={`flex shrink-0 items-center justify-center rounded-full bg-icam-900 font-bold tracking-[0.06em] text-cream ring-1 ring-icam-gold/40 ${
         size === "lg" ? "h-14 w-14 text-lg" : size === "sm" ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm"
       }`}
       aria-hidden="true"

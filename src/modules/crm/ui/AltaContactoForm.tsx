@@ -31,7 +31,7 @@ export function AltaContactoForm() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="email" className={label}>Email</label>
+          <label htmlFor="email" className={label}>Correo</label>
           <input id="email" name="email" type="email" inputMode="email" autoComplete="off" className={input} />
         </div>
         <div>
@@ -39,7 +39,7 @@ export function AltaContactoForm() {
           <input id="telefono" name="telefono" type="tel" inputMode="tel" autoComplete="off" className={input} />
         </div>
       </div>
-      <p className="-mt-2 text-xs text-text-muted">Email o, como mínimo, teléfono: evita duplicados al pasar a Zoho.</p>
+      <p className="-mt-2 text-[13px] text-text-muted">Pon el correo o, como mínimo, el teléfono: así no se duplica la persona.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="empresa" className={label}>Empresa</label>
@@ -51,10 +51,10 @@ export function AltaContactoForm() {
         </div>
       </div>
       <div>
-        <label htmlFor="notas" className={label}>Notas</label>
+        <label htmlFor="notas" className={label}>Notas (opcional)</label>
         <textarea id="notas" name="notas" rows={3} className={`${input} py-2`} placeholder="Dónde os conocisteis, de qué hablasteis…" />
       </div>
-      {error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="rounded-[3px] bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" className={btn.secondary} onClick={() => router.back()}>
           Cancelar

@@ -8,8 +8,8 @@ export function ProgressRing({
   value,
   size = 64,
   stroke = 7,
-  color = "#B89660",
-  track = "#EAEBEE",
+  color = "#9B7F57",
+  track = "#E2DEDA",
   children,
   label,
 }: {
@@ -62,10 +62,10 @@ export function ProgressBar({
 }) {
   const reducido = useReducedMotion();
   const v = Math.max(0, Math.min(1, value || 0));
-  const fill = tone === "gold" ? "bg-gradient-to-r from-icam-gold to-[#D9C29A]" : tone === "navy" ? "bg-gradient-to-r from-icam-900 to-icam-800" : "bg-gradient-to-r from-emerald-500 to-emerald-400";
+  const fill = tone === "gold" ? "bg-icam-gold" : tone === "navy" ? "bg-icam-900" : "bg-ok";
   return (
     <div
-      className={`overflow-hidden rounded-full bg-subtle ${className}`}
+      className={`overflow-hidden rounded-full bg-linen ${className}`}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}

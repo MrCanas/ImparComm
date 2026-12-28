@@ -3,7 +3,7 @@ import { getCrm } from "@/lib/db/server";
 import { listEtiquetas } from "@/modules/crm/data";
 import { NuevoHitoForm } from "@/modules/crm/ui/HitoUI";
 
-export const metadata = { title: "Abrir hito" };
+export const metadata = { title: "Nuevo hito" };
 
 export default async function NuevoHitoPage() {
   const { db } = await getCrm();
@@ -11,8 +11,10 @@ export default async function NuevoHitoPage() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader
-        title="Abrir hito"
-        subtitle="Las etiquetas de filtro deciden qué contactos aparecen como candidatos para cada empleado."
+        eyebrow="Hitos"
+        title="Nuevo"
+        em="hito"
+        subtitle="Dale un nombre y, si quieres, elige etiquetas: solo se propondrán los contactos que las tengan."
       />
       <NuevoHitoForm etiquetas={etiquetas} />
     </div>

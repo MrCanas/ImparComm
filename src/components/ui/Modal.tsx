@@ -127,7 +127,7 @@ export function Modal({
 
   const dialog = (
     <div
-      className={`fixed inset-0 flex items-center justify-center bg-black/50 p-4 sm:p-6 ${
+      className={`fixed inset-0 flex items-end justify-center bg-icam-900/40 p-0 sm:items-center sm:p-6 ${
         elevated ? "z-[80]" : "z-50"
       }`}
       role="presentation"
@@ -141,19 +141,19 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[min(92vh,900px)] w-full ${WIDTH_CLASS[width]} flex-col overflow-hidden rounded-xl border border-subtle/60 bg-card shadow-xl`}
+        className={`flex max-h-[min(92vh,900px)] w-full ${WIDTH_CLASS[width]} flex-col overflow-hidden rounded-t-lg border border-ink/10 bg-card shadow-sheet sm:rounded-lg`}
       >
-        <header className="shrink-0 border-b border-subtle/40 px-6 py-4">
-          <h2 id={titleId} className="text-lg font-semibold text-text-primary">
+        <header className="shrink-0 px-6 pb-3 pt-6">
+          <h2 id={titleId} className="titular titular-seccion">
             {title}
           </h2>
-          {subtitle ? <p className="mt-1 text-sm text-text-muted">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1.5 text-sm text-text-muted">{subtitle}</p> : null}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
 
         {footer ? (
-          <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-subtle/40 px-6 py-4">
+          <footer className="flex shrink-0 flex-wrap justify-end gap-2 px-6 pb-6 pt-3">
             {footer}
           </footer>
         ) : null}
