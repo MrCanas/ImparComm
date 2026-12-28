@@ -10,7 +10,6 @@ import {
   actualizarPersona,
   cambiarEstado,
   crearEtiqueta,
-  guardarNotas,
   ponerEtiqueta,
   quitarEtiqueta,
   recuperar,
@@ -54,6 +53,11 @@ export function TagsEditor({
   }
 
   function remove(e: Etiqueta) {
+    // Un contacto clasificado siempre tiene categoría: sin etiquetas, se archiva.
+    if (estado === "clasificada" && selected.length <= 1) {
+      setError("Un contacto clasificado necesita al menos una etiqueta. Si ya no es relevante, archívalo.");
+      return;
+    }
     setError("");
     setSelected((s) => s.filter((x) => x.id !== e.id));
     startTransition(async () => {
@@ -81,45 +85,6 @@ export function TagsEditor({
       <TagPicker selected={selected} all={catalogo} onAdd={add} onRemove={remove} onCreate={create} disabled={pending} />
       {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
     </>
-  );
-}
-
-export function NotasEditor({ relacionId, personaId, inicial }: { relacionId: string; personaId: string; inicial: string }) {
-  const [notas, setNotas] = useState(inicial);
-  const [guardado, setGuardado] = useState(inicial);
-  const [msg, setMsg] = useState("");
-  const [pending, startTransition] = useTransition();
-  const dirty = notas !== guardado;
-
-  return (
-    <div className="space-y-2">
-      <textarea
-        value={notas}
-        onChange={(e) => setNotas(e.target.value)}
-        rows={5}
-        className={`${input} py-2`}
-        placeholder="Solo las ves tú."
-      />
-      <div className="flex items-center justify-end gap-3">
-        {msg ? <span className="text-xs text-text-muted">{msg}</span> : null}
-        <button
-          type="button"
-          disabled={!dirty || pending}
-          className={btn.secondary}
-          onClick={() =>
-            startTransition(async () => {
-              const res = await guardarNotas(relacionId, personaId, notas);
-              if (res.ok) {
-                setGuardado(notas);
-                setMsg("Guardado");
-              } else setMsg(res.error);
-            })
-          }
-        >
-          {pending ? "Guardando…" : "Guardar notas"}
-        </button>
-      </div>
-    </div>
   );
 }
 

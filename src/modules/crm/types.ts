@@ -72,3 +72,76 @@ export const TIPOS_HITO = [
   "Relación",
   "Otro",
 ] as const;
+
+// ─── Agenda y notas (migración 010) ─────────────────────────────────────────
+
+export interface Contacto {
+  nombre: string;
+  email: string;
+}
+
+/** Reunión tal y como la pinta la Agenda. */
+export interface ReunionAgenda {
+  id: string;
+  fecha: string;
+  fin: string | null;
+  todo_el_dia: boolean;
+  asunto: string | null;
+  ubicacion: string | null;
+  url_online: string | null;
+  organizador: Contacto | null;
+  internos: Contacto[];
+  cancelada: boolean;
+  n_externos: number;
+  soy_organizador: boolean;
+  n_notas: number;
+  /** Externos que el empleado ve, con el estado de SU relación (null si no la tiene). */
+  externos: { persona_id: string; nombre: string; estado: EstadoRelacion | null }[];
+}
+
+export interface Nota {
+  id: string;
+  persona_id: string | null;
+  reunion_id: string | null;
+  autor_id: string | null;
+  autor_nombre: string;
+  texto: string;
+  created_at: string;
+  updated_at: string;
+  reunion: { id: string; asunto: string | null; fecha: string } | null;
+}
+
+export interface AsistenteReunion {
+  persona: Persona;
+  relacion: { id: string; estado: EstadoRelacion } | null;
+  notas: Nota[];
+}
+
+export interface ReunionDetalle extends Omit<ReunionAgenda, "externos" | "soy_organizador" | "n_notas"> {
+  notas: Nota[];
+  asistentes: AsistenteReunion[];
+}
+
+/** Reunión en la ficha de una persona. */
+export interface ReunionDePersona {
+  id: string;
+  fecha: string;
+  fin: string | null;
+  todo_el_dia: boolean;
+  asunto: string | null;
+  ubicacion: string | null;
+  url_online: string | null;
+  organizador: Contacto | null;
+  internos: Contacto[];
+  cancelada: boolean;
+  otros: { id: string; nombre: string }[];
+  notas: Nota[];
+}
+
+/** Bandeja «Por clasificar»: los pendientes agrupados por su reunión más reciente. */
+export interface GrupoPendiente {
+  reunion: { id: string; asunto: string | null; fecha: string; n_externos: number } | null;
+  relaciones: Relacion[];
+  /** Reunión multitudinaria (más externos que `evento_umbral_externos`). */
+  grande: boolean;
+}

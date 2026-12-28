@@ -54,19 +54,18 @@ export default async function InicioPage() {
 
       {pendientes.length > 0 ? (
         <Link
-          href="/ritual"
+          href="/agenda?porClasificar=1"
           className="fx-lift flex items-center gap-4 rounded-lg border-2 border-icam-gold bg-card p-4 shadow-sm sm:p-5"
         >
           <span className="flex h-12 w-12 shrink-0 animate-pulse-gold items-center justify-center rounded-full bg-icam-gold text-white [animation-duration:2.4s] [animation-iteration-count:infinite]">
-            <Icon name="cards" className="h-6 w-6" />
+            <Icon name="tag" className="h-6 w-6" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold text-text-primary">
-              Tienes {pendientes.length} contacto{pendientes.length === 1 ? "" : "s"} nuevo
-              {pendientes.length === 1 ? "" : "s"}
+              Tienes {pendientes.length} contacto{pendientes.length === 1 ? "" : "s"} por clasificar
             </span>
             <span className="block text-sm text-text-muted">
-              Unos {minutos} minuto{minutos === 1 ? "" : "s"} de ritual · {pendientes.length} punto{pendientes.length === 1 ? "" : "s"} para el bono
+              Unos {minutos} minuto{minutos === 1 ? "" : "s"} en la Agenda · {pendientes.length} punto{pendientes.length === 1 ? "" : "s"} para el bono
             </span>
           </span>
           <Icon name="chevronRight" className="h-5 w-5 shrink-0 text-icam-gold" />

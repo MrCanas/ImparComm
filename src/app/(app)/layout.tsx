@@ -10,7 +10,7 @@ import { hoyMadrid } from "@/lib/format";
 import { getCabecera } from "@/modules/crm/data";
 import { rachaDe } from "@/modules/crm/gamificacion";
 
-/** Pendientes del ritual y racha, en un solo RPC (antes eran dos consultas y la racha traía filas sueltas). */
+/** Pendientes por clasificar y racha, en un solo RPC (antes eran dos consultas y la racha traía filas sueltas). */
 async function cabecera(): Promise<{ pendientes: number; racha: number }> {
   try {
     const { db } = await getCrm();

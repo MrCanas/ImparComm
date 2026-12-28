@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 
 import { Icon } from "@/components/ui/Icon";
 
-/** Botón flotante «Añadir contacto» en móvil. Se oculta donde estorba (ritual, formularios). */
+/** Botón flotante «Añadir contacto» en móvil. Se oculta donde estorba (agenda, formularios). */
 export function AddFab() {
   const pathname = usePathname();
-  if (pathname.startsWith("/ritual") || pathname.endsWith("/nuevo")) return null;
+  if (pathname.startsWith("/agenda") || pathname.endsWith("/nuevo")) return null;
   return (
     <Link
       href="/contactos/nuevo"

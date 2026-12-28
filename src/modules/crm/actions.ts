@@ -7,7 +7,7 @@ import { getCrm } from "@/lib/db/server";
 import { datosResumen, plantillaResumen } from "@/lib/email/resumen";
 import { sendGraphMail } from "@/lib/email/mailer";
 import { flags } from "@/lib/flags";
-import { sincronizarEmpleado } from "@/lib/graph/calendario";
+import { sincronizarEmpleado, VENTANA_ADELANTE_DIAS } from "@/lib/graph/calendario";
 import { completarFirmas } from "@/lib/graph/firmas";
 import { registrarContactoEnZoho } from "@/lib/zoho/contactos";
 import { CANALES, type TipoEtiqueta } from "@/modules/crm/types";
@@ -117,15 +117,65 @@ export async function actualizarPersona(personaId: string, formData: FormData): 
   }
 }
 
-export async function guardarNotas(relacionId: string, personaId: string, notas: string): Promise<ActionResult> {
+// ─── Notas (histórico compartido con quien conoce a la persona) ─────────────
+
+const NOTA_MAX = 10_000;
+
+/**
+ * Nota nueva: de una reunión (solo `reunionId`), de una persona (solo
+ * `personaId`) o de una persona en una reunión (los dos).
+ */
+export async function crearNota(destino: { personaId?: string | null; reunionId?: string | null }, texto: string): Promise<ActionResult<{ id: string }>> {
   try {
+    const limpio = texto.trim();
+    if (!limpio) return { ok: false, error: "Escribe la nota" };
+    if (limpio.length > NOTA_MAX) return { ok: false, error: "La nota es demasiado larga" };
+    if (!destino.personaId && !destino.reunionId) return { ok: false, error: "La nota no tiene destino" };
     const { db } = await getCrm();
-    exigirFilas(await db.from("relaciones").update({ notas: notas.trim() || null }).eq("id", relacionId).select("id"), "Notas");
-    revalidatePath(`/contactos/${personaId}`);
+    const { data, error } = await db
+      .from("notas")
+      .insert({ persona_id: destino.personaId ?? null, reunion_id: destino.reunionId ?? null, texto: limpio })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    revalidarNotas(destino.personaId);
+    return { ok: true, data: { id: data.id as string } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Solo su autor (o un administrador) la edita: lo impone la RLS. */
+export async function editarNota(notaId: string, texto: string): Promise<ActionResult> {
+  try {
+    const limpio = texto.trim();
+    if (!limpio) return { ok: false, error: "La nota no puede quedar vacía" };
+    if (limpio.length > NOTA_MAX) return { ok: false, error: "La nota es demasiado larga" };
+    const { db } = await getCrm();
+    const res = await db.from("notas").update({ texto: limpio }).eq("id", notaId).select("persona_id");
+    exigirFilas(res, "Nota");
+    revalidarNotas(res.data?.[0]?.persona_id as string | null);
     return { ok: true };
   } catch (err) {
     return fail(err);
   }
+}
+
+export async function borrarNota(notaId: string): Promise<ActionResult> {
+  try {
+    const { db } = await getCrm();
+    const res = await db.from("notas").delete().eq("id", notaId).select("persona_id");
+    exigirFilas(res, "Nota");
+    revalidarNotas(res.data?.[0]?.persona_id as string | null);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+function revalidarNotas(personaId?: string | null) {
+  revalidatePath("/agenda");
+  if (personaId) revalidatePath(`/contactos/${personaId}`);
 }
 
 /** Cambia el estado de la relación. Los puntos los gestiona el trigger en la base. */
@@ -211,7 +261,7 @@ export async function quitarEtiqueta(personaId: string, etiquetaId: string): Pro
   }
 }
 
-// ─── Ritual ──────────────────────────────────────────────────────────────────
+// ─── Clasificación (Agenda) ──────────────────────────────────────────────────────────────────
 
 /** Clasifica: pone las etiquetas elegidas y pasa la relación a «clasificada» (+1 punto). */
 export async function clasificar(
@@ -246,7 +296,7 @@ export async function clasificar(
   }
 }
 
-/** Tarjeta «Evento»: archiva de golpe a los asistentes nuevos de una reunión grande (archivar no puntúa). */
+/** Reunión multitudinaria: archiva de golpe a sus asistentes por clasificar (archivar no puntúa). */
 export async function archivarVarias(relacionIds: string[]): Promise<ActionResult<{ archivadas: number }>> {
   try {
     if (relacionIds.length === 0) return { ok: true, data: { archivadas: 0 } };
@@ -265,7 +315,7 @@ export async function archivarVarias(relacionIds: string[]): Promise<ActionResul
   }
 }
 
-/** Deshace la última clasificación/archivo del ritual (−1 punto vía trigger). */
+/** Deshace la última clasificación o archivo (−1 punto vía trigger si clasificó). */
 export async function deshacer(
   relacionId: string,
   personaId: string,
@@ -573,7 +623,7 @@ export async function enviarmeResumenPrueba(): Promise<ActionResult<{ enviado: b
   }
 }
 
-/** Sincroniza ahora el calendario del propio administrador (últimos 30 días + 14). */
+/** Sincroniza ahora el calendario del propio administrador (últimos 30 días y próximos 60). */
 export async function sincronizarMiCalendario(): Promise<
   ActionResult<{ nuevas: number; reuniones: number; firmas: number | null }>
 > {
@@ -586,7 +636,7 @@ export async function sincronizarMiCalendario(): Promise<
     const r = await sincronizarEmpleado(
       empleado,
       new Date(ahora - 30 * 86_400_000),
-      new Date(ahora + 14 * 86_400_000),
+      new Date(ahora + VENTANA_ADELANTE_DIAS * 86_400_000),
     );
     const firmas = flags.firmas ? (await completarFirmas(empleado)).actualizadas : null;
     revalidatePath("/", "layout");

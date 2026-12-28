@@ -12,6 +12,19 @@ export function fmtFechaCorta(value: string | null | undefined): string {
   return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: TZ });
 }
 
+/** «18 dic 2026, 9:30» en Madrid. */
+export function fmtFechaHora(value: string | null | undefined): string {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TZ,
+  });
+}
+
 /** Fecha de hoy en Madrid como YYYY-MM-DD. */
 export function hoyMadrid(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());

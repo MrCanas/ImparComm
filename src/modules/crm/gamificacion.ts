@@ -63,7 +63,7 @@ const DEF_OBJETIVOS: { id: string; nombre: string; descripcion: string; icon: Ic
   { id: "cincuenta", nombre: "50 contactos", descripcion: "50 contactos marcados en hitos", icon: "users", valor: (t) => t.contactados, meta: 50 },
   { id: "hito-completo", nombre: "Hito completado", descripcion: "Contacta a todos tus invitados de un hito (mín. 3)", icon: "flag", valor: (t) => t.hitos_completados, meta: 1 },
   { id: "anfitrion", nombre: "25 invitados", descripcion: "Invita a 25 contactos a hitos", icon: "mail", valor: (t) => t.incluidos, meta: 25 },
-  { id: "ritual-100", nombre: "100 clasificados", descripcion: "100 puntos en el ritual", icon: "cards", valor: (t) => t.puntos, meta: 100 },
+  { id: "ritual-100", nombre: "100 clasificados", descripcion: "100 contactos clasificados", icon: "cards", valor: (t) => t.puntos, meta: 100 },
   { id: "rescatador", nombre: "5 de la bolsa", descripcion: "Adopta 5 contactos de la bolsa común", icon: "inbox", valor: (t) => t.adoptados, meta: 5 },
   { id: "bono", nombre: "Primer bono", descripcion: "Consigue tu primer bono", icon: "star", valor: (t) => t.bonos, meta: 1 },
   { id: "racha-7", nombre: "Racha de 7 días", descripcion: "7 días seguidos con actividad", icon: "calendar", valor: (_t, r) => r, meta: 7 },

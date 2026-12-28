@@ -4,9 +4,10 @@
  * Requiere el permiso de aplicación Calendars.Read con consentimiento del
  * administrador (hoy la app solo tiene Mail.Read y Mail.Send) y
  * CALENDARIO_ENABLED=1. Funcionamiento:
- * - Repaso nocturno (cron): ventana [hoy − 30 días, hoy + 14 días] de cada
- *   empleado activo; registra cada evento con asistentes externos y borra el
- *   rastro de los eventos que ya no existen en ningún calendario.
+ * - Repaso nocturno (cron): ventana [hoy − 30 días, hoy + 60 días] de cada
+ *   empleado activo; registra TODOS sus eventos (la Agenda los muestra) y, de los
+ *   asistentes externos, personas y relaciones. Borra el rastro de los eventos
+ *   que ya no existen en ningún calendario (salvo si tienen notas: canceladas).
  * - Aviso al instante (webhook): suscripción por buzón a cambios de eventos;
  *   caduca a los 7 días como máximo y el cron la renueva.
  *
@@ -17,43 +18,34 @@ import { randomBytes } from "node:crypto";
 import { crmService, empleadosActivos, type Empleado } from "@/lib/db/service";
 import { appUrl } from "@/lib/flags";
 import { graphFetch } from "@/lib/graph/client";
-import { externosDeEvento } from "@/lib/integraciones/logica";
+import { payloadReunion, type GraphEvento } from "@/lib/integraciones/logica";
 
 const DIA_MS = 86_400_000;
 const VENTANA_ATRAS_DIAS = 30;
-const VENTANA_ADELANTE_DIAS = 14;
+export const VENTANA_ADELANTE_DIAS = 60;
 /** Graph admite hasta 10 080 min (7 días) en eventos de Outlook; se renueva antes. */
 const SUSCRIPCION_DIAS = 6;
-
-interface GraphEvent {
-  iCalUId: string;
-  subject?: string | null;
-  isCancelled?: boolean;
-  start?: { dateTime: string; timeZone: string };
-  attendees?: { emailAddress?: { address?: string; name?: string } }[];
-  organizer?: { emailAddress?: { address?: string; name?: string } };
-}
 
 async function dominiosInternos(): Promise<string[]> {
   const { data } = await crmService().rpc("dominios_internos");
   return (data as string[] | null) ?? ["imparcapital.com"];
 }
 
-async function leerEventos(email: string, desde: Date, hasta: Date): Promise<GraphEvent[]> {
+export async function leerEventos(email: string, desde: Date, hasta: Date): Promise<GraphEvento[]> {
   const params = new URLSearchParams({
     startDateTime: desde.toISOString(),
     endDateTime: hasta.toISOString(),
-    $select: "iCalUId,subject,isCancelled,start,attendees,organizer",
+    $select: "iCalUId,subject,isCancelled,isAllDay,start,end,location,onlineMeeting,attendees,organizer",
     $top: "100",
   });
   let url: string | null = `/users/${encodeURIComponent(email)}/calendarView?${params}`;
-  const eventos: GraphEvent[] = [];
+  const eventos: GraphEvento[] = [];
   while (url) {
     const res = await graphFetch(url, { headers: { Prefer: 'outlook.timezone="UTC"' } });
     if (!res.ok) {
       throw new Error(`Graph calendarView ${email}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
     }
-    const body = (await res.json()) as { value: GraphEvent[]; "@odata.nextLink"?: string };
+    const body = (await res.json()) as { value: GraphEvento[]; "@odata.nextLink"?: string };
     eventos.push(...body.value);
     url = body["@odata.nextLink"] ?? null;
   }
@@ -87,21 +79,23 @@ export async function sincronizarEmpleado(
   };
 
   for (const ev of eventos) {
-    if (ev.isCancelled || !ev.iCalUId || !ev.start) continue;
-    resultado.vistos.push(ev.iCalUId);
-    const externos = externosDeEvento(ev, dominios);
-    if (externos.length === 0) continue;
-    resultado.conExternos += 1;
-    const { data, error } = await db.rpc("registrar_reunion", {
-      p_empleado: empleado.id,
-      p_ical_uid: ev.iCalUId,
-      p_fecha: new Date(`${ev.start.dateTime.replace(/Z?$/, "Z")}`).toISOString(),
-      p_asunto: ev.subject ?? null,
-      p_externos: externos,
-    });
+    const payload = payloadReunion(ev, dominios, empleado.email);
+    if (!payload) continue;
+    resultado.vistos.push(payload.ical_uid);
+    if (payload.externos.length > 0) resultado.conExternos += 1;
+    const { data, error } = await db.rpc("registrar_reunion", { p_empleado: empleado.id, p_reunion: payload });
     if (error) throw new Error(`registrar_reunion: ${error.message}`);
     resultado.relacionesNuevas += (data as number) ?? 0;
   }
+
+  // El calendario de la ventana se ha leído entero: lo que ya no está en él deja de ser suyo.
+  const { error } = await db.rpc("quitar_reuniones_empleado", {
+    p_empleado: empleado.id,
+    p_desde: desde.toISOString(),
+    p_hasta: hasta.toISOString(),
+    p_vistas: resultado.vistos,
+  });
+  if (error) throw new Error(`quitar_reuniones_empleado: ${error.message}`);
   return resultado;
 }
 
