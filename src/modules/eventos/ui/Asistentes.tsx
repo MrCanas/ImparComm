@@ -33,7 +33,7 @@ export function Asistentes({ invitados, aforo, nombresResponsables }: { invitado
         <button type="button" className={btn.secondary} onClick={() => exportar([...si, ...quizas], "asistentes-si-y-quizas.csv")}>Exportar sí + quizás</button>
       </div>
       <div className="overflow-x-auto rounded-lg border border-ink/10 bg-card">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="tabla-apilada w-full min-w-[640px] text-sm">
           <thead className="bg-page text-left rotulo">
             <tr>
               <th className="px-3 py-2">Invitado</th>
@@ -50,10 +50,10 @@ export function Asistentes({ invitados, aforo, nombresResponsables }: { invitado
                   <p className="font-bold text-text-primary">{i.nombre ?? i.email} {i.respuesta === "quizas" ? <span className="text-xs text-icam-gold-hover">(quizás)</span> : null}</p>
                   <p className="text-xs text-text-muted">{i.empresa}</p>
                 </td>
-                <td className="px-3 py-2">{i.acompanante ? i.acompanante_nombre || "Sí (sin nombre)" : "—"}</td>
-                <td className="px-3 py-2">{i.telefono_rsvp ?? i.telefono ?? ""}</td>
-                <td className="px-3 py-2 text-xs">{i.comentario}</td>
-                <td className="px-3 py-2 text-xs">{fechaHora(i.respondido_en)}</td>
+                <td className="px-3 py-2" data-label="Acompañante">{i.acompanante ? i.acompanante_nombre || "Sí (sin nombre)" : "—"}</td>
+                <td className="px-3 py-2" data-label="Teléfono">{i.telefono_rsvp ?? i.telefono ?? ""}</td>
+                <td className="px-3 py-2 text-xs" data-label="Comentario">{i.comentario}</td>
+                <td className="px-3 py-2 text-xs" data-label="Respondió">{fechaHora(i.respondido_en)}</td>
               </tr>
             ))}
           </tbody>

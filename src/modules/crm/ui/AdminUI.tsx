@@ -97,7 +97,7 @@ export function ResumenEquipo({ filas }: { filas: ResumenEmpleado[] }) {
         ))}
       </ul>
       <div className={`${card} hidden overflow-hidden lg:block`}>
-        <table className="w-full text-sm">
+        <table className="tabla-apilada w-full text-sm">
           <thead className="border-b border-ink/15 bg-linen/60 rotulo">
             <tr>
               <th className="px-4 py-3 text-left font-bold">Empleado</th>
@@ -115,7 +115,7 @@ export function ResumenEquipo({ filas }: { filas: ResumenEmpleado[] }) {
                   <span className="block text-xs text-text-muted">{f.email}</span>
                 </td>
                 {cols.map((c) => (
-                  <td key={c.k} className={`px-4 py-3 text-right tabular-nums ${c.k === "vencidas" && f.vencidas > 0 ? "text-danger font-bold" : ""}`}>
+                  <td key={c.k} data-label={c.t} className={`px-4 py-3 text-right tabular-nums ${c.k === "vencidas" && f.vencidas > 0 ? "text-danger font-bold" : ""}`}>
                     {String(f[c.k])}
                   </td>
                 ))}
@@ -211,8 +211,8 @@ function PlazoRow({ e, run, pending }: { e: Etiqueta & { usos: number }; run: Ru
   const [dias, setDias] = useState(String(e.plazo_dias));
   const cambiado = Number(dias) !== e.plazo_dias;
   return (
-    <li className="flex items-center gap-3 px-4 py-2">
-      <span className="min-w-0 flex-1">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+      <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
         <span className="block truncate text-sm font-bold">{e.nombre}</span>
         <span className="text-xs text-text-muted">{e.usos} personas</span>
       </span>
@@ -222,10 +222,10 @@ function PlazoRow({ e, run, pending }: { e: Etiqueta & { usos: number }; run: Ru
         inputMode="numeric"
         value={dias}
         onChange={(ev) => setDias(ev.target.value)}
-        className={`${input} w-20 text-right`}
+        className={`${input} !w-24 shrink-0 text-right`}
         aria-label={`Plazo de ${e.nombre} en días`}
       />
-      <span className="text-xs text-text-muted">días</span>
+      <span className="flex-1 text-xs text-text-muted sm:flex-none">días</span>
       <button
         type="button"
         className={`${btn.secondary} min-h-10 px-3`}

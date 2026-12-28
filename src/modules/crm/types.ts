@@ -95,6 +95,8 @@ export interface ReunionAgenda {
   n_externos: number;
   soy_organizador: boolean;
   n_notas: number;
+  /** Etiquetas con las que se ha clasificado la reunión. */
+  etiquetas: Etiqueta[];
   /** Externos que el empleado ve, con el estado de SU relación (null si no la tiene). */
   externos: { persona_id: string; nombre: string; estado: EstadoRelacion | null }[];
 }
@@ -135,7 +137,9 @@ export interface ReunionDePersona {
   internos: Contacto[];
   cancelada: boolean;
   otros: { id: string; nombre: string }[];
+  /** Notas de la reunión y las tomadas sobre esta persona en ella. */
   notas: Nota[];
+  etiquetas: Etiqueta[];
 }
 
 /** Bandeja «Por clasificar»: los pendientes agrupados por su reunión más reciente. */

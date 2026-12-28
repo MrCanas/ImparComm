@@ -258,9 +258,13 @@ export function ClasificacionProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  // Al cambiar de contacto activo, que se vea.
+  // Al pasar de un contacto a otro, que se vea. Al abrir el panel no: se
+  // empieza por arriba, donde está la reunión y su clasificación.
+  const activoPrevio = useRef<string | null>(null);
   useEffect(() => {
-    if (!activoId) return;
+    const previo = activoPrevio.current;
+    activoPrevio.current = activoId;
+    if (!activoId || !previo) return;
     document.getElementById(`pendiente-${activoId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [activoId]);
 

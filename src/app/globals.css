@@ -244,3 +244,45 @@ body {
   }
   .fx-rise { animation: none; opacity: 1; transform: none; }
 }
+
+/* Tablas en móvil: cada fila pasa a ser una tarjeta con sus datos rotulados,
+   en vez de obligar a desplazarse de lado. Cada <td> lleva data-label. */
+@media (max-width: 639px) {
+  .tabla-apilada {
+    min-width: 0 !important;
+  }
+  .tabla-apilada thead {
+    display: none;
+  }
+  .tabla-apilada tr {
+    display: block;
+    padding: 0.75rem 1rem;
+  }
+  .tabla-apilada td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.2rem 0 !important;
+    text-align: right;
+    font-size: 14px;
+  }
+  .tabla-apilada td:first-child {
+    display: block;
+    padding-bottom: 0.4rem !important;
+    text-align: left;
+  }
+  .tabla-apilada td:empty {
+    display: none;
+  }
+  .tabla-apilada td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #6a6a6a;
+    text-align: left;
+  }
+}

@@ -170,7 +170,8 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
           ) : null}
 
           <section className={`${card} p-4`}>
-            <SectionTitle>Reuniones con {p.nombre.split(" ")[0]} e hitos ({reuniones.length} {reuniones.length === 1 ? "reunión" : "reuniones"})</SectionTitle>
+            <SectionTitle>Reuniones con {p.nombre.split(" ")[0]} ({reuniones.length}) e hitos</SectionTitle>
+            <p className="-mt-1 mb-3 text-xs text-text-muted">Cada reunión con sus etiquetas y sus notas. Pulsa una para abrirla en la Agenda.</p>
             {historial.length === 0 ? (
               <p className="text-sm text-text-muted">Sin reuniones ni hitos todavía. Las reuniones llegan del calendario de Outlook.</p>
             ) : (
@@ -241,6 +242,15 @@ function ReunionItem({ r }: { r: ReunionDePersona }) {
           ))}
           {r.otros.length > 6 ? ` y ${r.otros.length - 6} más` : ""}
         </p>
+      ) : null}
+      {r.etiquetas.length > 0 ? (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {r.etiquetas.map((e) => (
+            <Badge key={e.id} tone={e.tipo === "general" ? "navy" : "outline"}>
+              {e.nombre}
+            </Badge>
+          ))}
+        </div>
       ) : null}
       {r.notas.length > 0 ? (
         <ul className="mt-1.5 space-y-1">

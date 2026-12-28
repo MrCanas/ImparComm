@@ -26,6 +26,7 @@ import {
 } from "@/modules/crm/ui/Clasificacion";
 import { Avatar } from "@/modules/crm/ui/ContactList";
 import { hrefReunion } from "@/modules/crm/enlaces";
+import { EtiquetasReunion } from "@/modules/crm/ui/EtiquetasReunion";
 import { NotasFeed } from "@/modules/crm/ui/NotasFeed";
 
 export interface RangoCliente {
@@ -74,6 +75,11 @@ function Marcas({ r, claro = false }: { r: ReunionAgenda; claro?: boolean }) {
   const pendientes = pendientesDe(r);
   return (
     <>
+      {r.etiquetas.length > 0 ? (
+        <span title={`Clasificada: ${r.etiquetas.map((e) => e.nombre).join(", ")}`} className="flex shrink-0">
+          <Icon name="tag" className={`h-3 w-3 ${claro ? "text-white/80" : "text-text-muted"}`} />
+        </span>
+      ) : null}
       {r.n_notas > 0 ? <Icon name="note" className={`h-3 w-3 shrink-0 ${claro ? "text-white/80" : "text-text-muted"}`} /> : null}
       {pendientes > 0 ? (
         <span
@@ -168,6 +174,9 @@ export function AgendaUI({
         <li className="flex items-center gap-1.5">
           <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-icam-gold px-1 text-[10px] font-bold leading-none text-white" aria-hidden="true">2</span>
           Contactos por clasificar
+        </li>
+        <li className="flex items-center gap-1.5">
+          <Icon name="tag" className="h-3.5 w-3.5" /> Reunión clasificada
         </li>
         <li className="flex items-center gap-1.5">
           <Icon name="note" className="h-3.5 w-3.5" /> Tiene notas
@@ -441,8 +450,17 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
                       <span className="block truncate text-xs text-text-muted">
                         {r.externos.length > 0 ? r.externos.map((e) => e.nombre).join(", ") : "Interna"}
                       </span>
+                      {r.etiquetas.length > 0 ? (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {r.etiquetas.map((e) => (
+                            <Badge key={e.id} tone={e.tipo === "general" ? "navy" : "outline"}>
+                              {e.nombre}
+                            </Badge>
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
-                    <Marcas r={r} />
+                    <Marcas r={{ ...r, etiquetas: [] }} />
                   </Link>
                 </li>
               ))}
@@ -459,13 +477,19 @@ function VistaLista({ rango, hoy, reuniones, abrir, seleccion }: VistaProps) {
 function Panel({ titulo, cerrar, children, cabecera }: { titulo: string; cerrar: string; children: React.ReactNode; cabecera?: React.ReactNode }) {
   return (
     <aside
-      className="fixed inset-0 z-[70] overflow-y-auto bg-page p-3 lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-6rem)] lg:bg-transparent lg:p-0"
+      className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-page lg:sticky lg:top-20 lg:z-auto lg:max-h-[calc(100dvh-6rem)] lg:bg-transparent"
       aria-label={titulo}
     >
-      <div className={`${card} p-4 sm:p-5`}>
+      {/* En móvil el panel ocupa la pantalla: barra fija para volver. */}
+      <div className="sticky top-0 z-10 flex items-center border-b border-ink/10 bg-page/95 px-2 pt-safe backdrop-blur lg:hidden">
+        <Link href={cerrar} scroll={false} className="inline-flex min-h-12 items-center gap-1 px-2 text-sm font-bold text-icam-900">
+          <Icon name="chevronLeft" className="h-5 w-5" /> Volver a la agenda
+        </Link>
+      </div>
+      <div className={`${card} m-3 p-4 pb-6 sm:p-5 lg:m-0`}>
         <div className="mb-4 flex items-start justify-between gap-2">
           <div className="min-w-0">{cabecera}</div>
-          <Link href={cerrar} scroll={false} className={`${btn.ghost} min-h-9 shrink-0 px-2`} aria-label="Cerrar">
+          <Link href={cerrar} scroll={false} className={`${btn.ghost} hidden min-h-9 shrink-0 px-2 lg:inline-flex`} aria-label="Cerrar">
             <Icon name="x" className="h-5 w-5" />
           </Link>
         </div>
@@ -552,6 +576,19 @@ function ReunionPanel({
       </dl>
 
       <section className="mt-5 border-t border-ink/10 pt-4">
+        <SectionTitle>Clasifica la reunión</SectionTitle>
+        <p className="mb-2 text-xs text-text-muted">¿De qué iba? Ponle una o varias etiquetas. Son las mismas que usas con los contactos.</p>
+        <EtiquetasReunion
+          key={d.id}
+          reunionId={d.id}
+          actuales={d.etiquetas}
+          contactos={d.asistentes
+            .filter((a) => a.relacion && a.relacion.estado !== "archivada")
+            .map((a) => ({ nombre: a.persona.nombre, etiquetaIds: a.persona.etiquetas.map((e) => e.id) }))}
+        />
+      </section>
+
+      <section className="mt-5 border-t border-ink/10 pt-4">
         <SectionTitle>Personas de fuera ({d.asistentes.length})</SectionTitle>
         {d.asistentes.length === 0 ? (
           <p className="text-sm text-text-muted">Reunión interna: no hay nadie a quien clasificar.</p>
@@ -574,7 +611,7 @@ function ReunionPanel({
             ) : null}
             <ul className="space-y-2">
               {d.asistentes.map((a) => (
-                <AsistenteItem key={a.persona.id} a={a} reunionId={d.id} userId={userId} isAdmin={isAdmin} abiertoInicial={d.asistentes.length <= 3} />
+                <AsistenteItem key={a.persona.id} a={a} reunionId={d.id} userId={userId} isAdmin={isAdmin} abiertoInicial={d.asistentes.length <= 3 || a.notas.length > 0} />
               ))}
             </ul>
             {pendientes.length > 0 ? (
@@ -586,7 +623,7 @@ function ReunionPanel({
         )}
       </section>
       <section className="mt-5 border-t border-ink/10 pt-4">
-        <SectionTitle>Notas de la reunión</SectionTitle>
+        <SectionTitle>Comentarios de la reunión</SectionTitle>
         <NotasFeed
           notas={d.notas}
           destino={{ reunionId: d.id }}
@@ -629,7 +666,7 @@ function AsistenteItem({
         <Avatar nombre={p.nombre} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Link href={`/contactos/${p.id}`} className="font-bold text-text-primary hover:underline">
+            <Link href={`/contactos/${p.id}`} className="inline-flex min-h-9 items-center font-bold text-text-primary underline decoration-ink/20 underline-offset-4 hover:decoration-icam-900">
               {p.nombre}
             </Link>
             <EstadoChip estado={a.relacion?.estado} />

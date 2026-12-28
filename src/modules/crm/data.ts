@@ -323,10 +323,43 @@ export async function listEventosDePersona(db: CrmClient, personaId: string) {
 const REUNION_COLS = "id, fecha, fin, todo_el_dia, asunto, ubicacion, url_online, organizador, internos, cancelada, n_externos";
 const NOTA_SELECT = "id, persona_id, reunion_id, autor_id, texto, created_at, updated_at, reunion:reuniones(id, asunto, fecha)";
 
+function ordenEtiquetas(a: Etiqueta, b: Etiqueta) {
+  return a.tipo === b.tipo ? a.nombre.localeCompare(b.nombre) : a.tipo === "general" ? -1 : 1;
+}
+
+/** Etiquetas de cada reunión (migración 011). La RLS oculta las personales ajenas. */
+export async function etiquetasDeReuniones(db: CrmClient, reunionIds: string[]): Promise<Map<string, Etiqueta[]>> {
+  const mapa = new Map<string, Etiqueta[]>();
+  for (let i = 0; i < reunionIds.length; i += 150) {
+    const rows = check(
+      await db
+        .from("etiquetas_reunion")
+        .select("reunion_id, etiqueta:etiquetas(id, nombre, tipo, plazo_dias)")
+        .in("reunion_id", reunionIds.slice(i, i + 150)),
+      "etiquetas de reunión",
+    ) as Row[];
+    for (const r of rows) {
+      const e = one<Etiqueta>(r.etiqueta);
+      if (!e) continue;
+      const id = r.reunion_id as string;
+      mapa.set(id, [...(mapa.get(id) ?? []), e]);
+    }
+  }
+  for (const lista of mapa.values()) lista.sort(ordenEtiquetas);
+  return mapa;
+}
+
 /** Las reuniones del calendario del empleado en un rango (RPC con RLS). */
 export async function getAgenda(db: CrmClient, desde: Date, hasta: Date): Promise<ReunionAgenda[]> {
-  const data = await rpc<ReunionAgenda[]>(db, "agenda", { p_desde: desde.toISOString(), p_hasta: hasta.toISOString() });
-  return (data ?? []).map((r) => ({ ...r, n_notas: Number(r.n_notas), internos: r.internos ?? [], externos: r.externos ?? [] }));
+  const data = (await rpc<ReunionAgenda[]>(db, "agenda", { p_desde: desde.toISOString(), p_hasta: hasta.toISOString() })) ?? [];
+  const etiquetas = await etiquetasDeReuniones(db, data.map((r) => r.id));
+  return data.map((r) => ({
+    ...r,
+    n_notas: Number(r.n_notas),
+    internos: r.internos ?? [],
+    externos: r.externos ?? [],
+    etiquetas: etiquetas.get(r.id) ?? [],
+  }));
 }
 
 async function mapNotas(db: CrmClient, rows: Row[]): Promise<Nota[]> {
@@ -368,7 +401,8 @@ export async function getReunionDetalle(db: CrmClient, userId: string, reunionId
   const personas = asistentes.map((a) => mapPersona(one<Row>(a.persona)!)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const ids = personas.map((p) => p.id);
 
-  const [relaciones, notasRows] = await Promise.all([
+  const [etiquetas, relaciones, notasRows] = await Promise.all([
+    etiquetasDeReuniones(db, [reunionId]),
     ids.length
       ? (check(
           await db.from("relaciones").select("id, persona_id, estado").eq("empleado_id", userId).in("persona_id", ids),
@@ -405,6 +439,7 @@ export async function getReunionDetalle(db: CrmClient, userId: string, reunionId
     internos: (reunion.internos as Contacto[] | null) ?? [],
     cancelada: Boolean(reunion.cancelada),
     n_externos: Number(reunion.n_externos ?? 0),
+    etiquetas: etiquetas.get(reunionId) ?? [],
     notas: notas.filter((n) => n.persona_id === null && n.reunion_id === reunionId),
     asistentes: lista,
   };
@@ -421,15 +456,24 @@ export async function listReunionesDePersona(db: CrmClient, personaId: string): 
   ) as Row[];
   const reuniones = rows.map((r) => one<Row>(r.reunion)!).filter(Boolean);
   const ids = reuniones.map((r) => r.id as string);
-  const notas = ids.length
-    ? await mapNotas(
-        db,
-        check(
-          await db.from("notas").select(NOTA_SELECT).in("reunion_id", ids).is("persona_id", null).order("created_at"),
-          "notas de reunión",
-        ) as Row[],
-      )
-    : [];
+  // Las notas de cada reunión y las que se tomaron sobre esta persona en ella.
+  const [notas, etiquetas] = await Promise.all([
+    ids.length
+      ? mapNotas(
+          db,
+          check(
+            await db
+              .from("notas")
+              .select(NOTA_SELECT)
+              .in("reunion_id", ids)
+              .or(`persona_id.is.null,persona_id.eq.${personaId}`)
+              .order("created_at"),
+            "notas de reunión",
+          ) as Row[],
+        )
+      : ([] as Nota[]),
+    etiquetasDeReuniones(db, ids),
+  ]);
 
   return reuniones
     .map((r) => ({
@@ -448,6 +492,7 @@ export async function listReunionesDePersona(db: CrmClient, personaId: string): 
         .filter((p): p is { id: string; nombre: string } => p !== null && p.id !== personaId)
         .sort((a, b) => a.nombre.localeCompare(b.nombre)),
       notas: notas.filter((n) => n.reunion_id === r.id),
+      etiquetas: etiquetas.get(r.id as string) ?? [],
     }))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 }

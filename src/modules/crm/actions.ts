@@ -261,6 +261,80 @@ export async function quitarEtiqueta(personaId: string, etiquetaId: string): Pro
   }
 }
 
+// ─── Etiquetas de reunión (migración 011) ───────────────────────────────────
+
+export async function ponerEtiquetaReunion(reunionId: string, etiquetaId: string): Promise<ActionResult> {
+  try {
+    const { db, user } = await getCrm();
+    const { error } = await db
+      .from("etiquetas_reunion")
+      .upsert({ reunion_id: reunionId, etiqueta_id: etiquetaId, puesta_por: user.id }, { ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+    revalidatePath("/agenda");
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function quitarEtiquetaReunion(reunionId: string, etiquetaId: string): Promise<ActionResult> {
+  try {
+    const { db } = await getCrm();
+    const { error } = await db.from("etiquetas_reunion").delete().eq("reunion_id", reunionId).eq("etiqueta_id", etiquetaId);
+    if (error) throw new Error(error.message);
+    revalidatePath("/agenda");
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Pone una etiqueta a los contactos del empleado que asistieron a la reunión
+ * (los archivados se dejan como están). A los que estaban por clasificar los
+ * clasifica, igual que al etiquetarlos desde su ficha.
+ */
+export async function etiquetarAsistentes(
+  reunionId: string,
+  etiquetaId: string,
+): Promise<ActionResult<{ etiquetados: number; clasificados: number }>> {
+  try {
+    const { db, user } = await getCrm();
+    const asistentes = await db.from("asistentes").select("persona_id").eq("reunion_id", reunionId);
+    if (asistentes.error) throw new Error(asistentes.error.message);
+    const personaIds = (asistentes.data ?? []).map((a) => a.persona_id as string);
+    if (personaIds.length === 0) return { ok: true, data: { etiquetados: 0, clasificados: 0 } };
+
+    const relaciones = await db
+      .from("relaciones")
+      .select("id, persona_id, estado")
+      .eq("empleado_id", user.id)
+      .in("persona_id", personaIds)
+      .neq("estado", "archivada");
+    if (relaciones.error) throw new Error(relaciones.error.message);
+    const mias = relaciones.data ?? [];
+    if (mias.length === 0) return { ok: true, data: { etiquetados: 0, clasificados: 0 } };
+
+    const { error } = await db
+      .from("etiquetas_persona")
+      .upsert(
+        mias.map((r) => ({ persona_id: r.persona_id as string, etiqueta_id: etiquetaId, puesta_por: user.id })),
+        { ignoreDuplicates: true },
+      );
+    if (error) throw new Error(error.message);
+
+    const nuevas = mias.filter((r) => r.estado === "nueva").map((r) => r.id as string);
+    if (nuevas.length > 0) {
+      const res = await db.from("relaciones").update({ estado: "clasificada" }).in("id", nuevas).eq("estado", "nueva");
+      if (res.error) throw new Error(res.error.message);
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, data: { etiquetados: mias.length, clasificados: nuevas.length } };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
 // ─── Clasificación (Agenda) ──────────────────────────────────────────────────────────────────
 
 /** Clasifica: pone las etiquetas elegidas y pasa la relación a «clasificada» (+1 punto). */

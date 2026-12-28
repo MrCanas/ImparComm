@@ -109,7 +109,7 @@ export function TagPicker({
           {selected.map((e) => (
             <span
               key={e.id}
-              className={`inline-flex min-h-8 items-center gap-1 rounded-full pl-3 pr-1 text-sm font-bold ${
+              className={`inline-flex min-h-9 items-center gap-0.5 rounded-full pl-3 pr-0 text-sm font-bold ${
                 e.tipo === "general" ? "bg-icam-900/10 text-icam-900" : "border border-dashed border-icam-gold/70 text-icam-gold-hover"
               }`}
             >
@@ -119,7 +119,7 @@ export function TagPicker({
                 disabled={disabled}
                 onClick={() => onRemove(e)}
                 aria-label={`Quitar ${e.nombre}`}
-                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/5"
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5"
               >
                 <Icon name="x" className="h-3.5 w-3.5" />
               </button>

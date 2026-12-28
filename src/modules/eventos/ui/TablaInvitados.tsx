@@ -102,7 +102,7 @@ export function TablaInvitados({ eventoId, invitados, bajas }: { eventoId: strin
       </div>
       <p className="text-sm text-text-muted">{filtrados.length} de {invitados.length}</p>
       <div className="overflow-x-auto rounded-lg border border-ink/10 bg-card">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="tabla-apilada w-full min-w-[720px] text-sm">
           <thead className="bg-page text-left rotulo">
             <tr>
               <th className="px-3 py-2">Invitado</th>
@@ -120,14 +120,14 @@ export function TablaInvitados({ eventoId, invitados, bajas }: { eventoId: strin
                   <p className="font-bold text-text-primary">{i.nombre ?? "—"}</p>
                   <p className="text-xs text-text-muted">{i.email}</p>
                 </td>
-                <td className="px-3 py-2">{i.empresa ?? ""}</td>
-                <td className="px-3 py-2 text-xs">{i.etiquetas.join(", ")}</td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2" data-label="Empresa">{i.empresa ?? ""}</td>
+                <td className="px-3 py-2 text-xs" data-label="Etiquetas">{i.etiquetas.join(", ")}</td>
+                <td className="px-3 py-2" data-label="Respuesta">
                   <Badge tone={TONO[i.respuesta ?? "sin_respuesta"]}>{ETIQUETA_RESPUESTA[i.respuesta ?? "sin_respuesta"]}</Badge>
                   {i.acompanante ? <span className="ml-1 text-xs text-text-muted">+1</span> : null}
                 </td>
-                <td className="px-3 py-2">{i.n_visitas}</td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2" data-label="Visitas">{i.n_visitas}</td>
+                <td className="px-3 py-2" data-label="Estado">
                   {deBaja.has(i.email) ? <Badge tone="red">Baja</Badge> : i.rebotado_en ? <Badge tone="red">Rebotado</Badge> : i.excluido ? <Badge tone="muted">Excluido</Badge> : null}
                 </td>
               </tr>
