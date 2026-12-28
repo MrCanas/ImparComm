@@ -14,6 +14,8 @@ export interface UserContext {
   isAdmin: boolean;
   /** Puede ver y adoptar la bolsa común. */
   canSeeBolsa: boolean;
+  /** Puede ver los datos de inversión que se leen de Zoho. */
+  canSeeInversion: boolean;
 }
 
 function displayNameFromAuthUser(
@@ -94,7 +96,7 @@ export async function loadUserContext(userId: string): Promise<UserContext | nul
     admin
       .schema("crm")
       .from("permisos")
-      .select("es_admin, ve_bolsa")
+      .select("es_admin, ve_bolsa, ve_inversion")
       .eq("user_id", userId)
       .maybeSingle(),
   ]);
@@ -117,6 +119,7 @@ export async function loadUserContext(userId: string): Promise<UserContext | nul
     name: displayNameFromAuthUser(identity.email, identity.metadata),
     isAdmin,
     canSeeBolsa: isAdmin || permisos?.ve_bolsa === true,
+    canSeeInversion: isAdmin || permisos?.ve_inversion === true,
   };
 }
 

@@ -4,8 +4,9 @@
  *
  * Variables: ZOHO_ACCOUNTS_URL (https://accounts.zoho.eu), ZOHO_API_DOMAIN
  * (https://www.zohoapis.eu), ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN.
- * El refresh token debe incluir los scopes ZohoCRM.modules.contacts.ALL,
- * ZohoCRM.modules.campaigns.ALL y ZohoCRM.users.READ. Solo servidor.
+ * El refresh token debe incluir los scopes ZohoCRM.modules.ALL (contactos,
+ * campañas y los módulos de inversión), ZohoCRM.settings.READ y
+ * ZohoCRM.users.READ (para asignar propietario). Solo servidor.
  */
 const VARIABLES = [
   "ZOHO_ACCOUNTS_URL",
@@ -29,16 +30,25 @@ function config() {
 }
 
 let cache: { token: string; expiraEn: number } | null = null;
+let enCurso: Promise<string> | null = null;
 
-async function accessToken(): Promise<string> {
-  if (cache && Date.now() < cache.expiraEn) return cache.token;
+/** Zoho limita los tokens por minuto: las llamadas simultáneas esperan a la misma petición. */
+function accessToken(): Promise<string> {
+  if (cache && Date.now() < cache.expiraEn) return Promise.resolve(cache.token);
+  enCurso ??= pedirToken().finally(() => {
+    enCurso = null;
+  });
+  return enCurso;
+}
+
+async function pedirToken(): Promise<string> {
   const cfg = config();
   const url = new URL(`${cfg.accountsUrl}/oauth/v2/token`);
   url.searchParams.set("refresh_token", cfg.refreshToken);
   url.searchParams.set("client_id", cfg.clientId);
   url.searchParams.set("client_secret", cfg.clientSecret);
   url.searchParams.set("grant_type", "refresh_token");
-  const res = await fetch(url, { method: "POST" });
+  const res = await fetch(url, { method: "POST", cache: "no-store", signal: AbortSignal.timeout(15_000) });
   const body = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string };
   if (!res.ok || !body.access_token) {
     throw new Error(`Zoho no devolvió token (${res.status}): ${body.error ?? "sin detalle"}`);
@@ -51,6 +61,8 @@ export async function zohoApi<T>(path: string, init: RequestInit = {}): Promise<
   const cfg = config();
   const res = await fetch(`${cfg.apiDomain}/crm/v8${path}`, {
     ...init,
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Zoho-oauthtoken ${await accessToken()}`,
       "Content-Type": "application/json",
@@ -60,8 +72,31 @@ export async function zohoApi<T>(path: string, init: RequestInit = {}): Promise<
   if (res.status === 204) return {} as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const b = body as { code?: string; message?: string };
-    throw new Error(`Zoho ${res.status} en ${path}: ${b.code ?? ""} ${b.message ?? JSON.stringify(body)}`);
+    // Al escribir, el motivo viene por registro (data[0]) y no arriba.
+    const b = ((body as { data?: unknown[] }).data?.[0] ?? body) as { code?: string; message?: string };
+    throw new Error(`Zoho ${res.status} en ${path.split("?")[0]}: ${b.code ?? ""} ${b.message ?? "sin detalle"}`);
   }
   return body as T;
+}
+
+/**
+ * Crea o modifica un registro y devuelve su id. Zoho puede responder 2xx con el
+ * registro rechazado (`status: "error"`), así que hay que mirarlo aparte.
+ */
+export async function zohoEscribir(method: "POST" | "PUT", path: string, registro: Record<string, unknown>): Promise<string> {
+  const r = await zohoApi<{ data?: { status?: string; code?: string; message?: string; details?: { id?: string } }[] }>(path, {
+    method,
+    body: JSON.stringify({ data: [registro] }),
+  });
+  const fila = r.data?.[0];
+  if (!fila || fila.status === "error") {
+    throw new Error(`Zoho rechazó el registro: ${fila?.code ?? ""} ${fila?.message ?? "sin detalle"}`);
+  }
+  if (method === "POST" && !fila.details?.id) throw new Error("Zoho no devolvió el identificador del registro");
+  return fila.details?.id ?? "";
+}
+
+/** Ficha del contacto en la web de Zoho. */
+export function urlContactoZoho(zohoId: string): string {
+  return `https://crm.zoho.eu/crm/tab/Contacts/${encodeURIComponent(zohoId)}`;
 }

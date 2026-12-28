@@ -1,13 +1,17 @@
+import { Suspense } from "react";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Reveal } from "@/components/fx/Reveal";
 import { Badge, EstadoChip } from "@/components/ui/Badge";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { Notice } from "@/components/ui/Notice";
 import { SectionTitle } from "@/components/ui/PageHeader";
 import { card } from "@/components/ui/styles";
 import { horaCorta } from "@/lib/agenda";
 import { getCrm } from "@/lib/db/server";
+import { flags } from "@/lib/flags";
 import { fmtFecha } from "@/lib/format";
 import {
   companeros,
@@ -24,7 +28,9 @@ import type { ReunionDePersona } from "@/modules/crm/types";
 import { Avatar } from "@/modules/crm/ui/ContactList";
 import { ContactoAcciones, EditarPersona, TagsEditor } from "@/modules/crm/ui/ContactoDetalle";
 import { hrefReunion } from "@/modules/crm/enlaces";
+import { EstadoZoho, InversionCargando, InversionZoho } from "@/modules/crm/ui/InversionZoho";
 import { NotasFeed } from "@/modules/crm/ui/NotasFeed";
+import { BotonCrearEnZoho } from "@/modules/crm/ui/ZohoContacto";
 
 const ACCION_HITO = { incluir: "Invitado a", contactar: "Contactado en", volver_pte: "Vuelve a pendiente en", quitar: "Quitado de" } as const;
 
@@ -32,8 +38,14 @@ type ItemHistorial =
   | { tipo: "reunion"; fecha: string; reunion: ReunionDePersona }
   | { tipo: "hito"; fecha: string; id: number; texto: string; hito: { id: string; nombre: string }; canal: string | null; accion: keyof typeof ACCION_HITO };
 
-export default async function ContactoPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ContactoPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ zoho?: string }>;
+}) {
+  const [{ id }, { zoho: avisoZoho }] = await Promise.all([params, searchParams]);
   const { db, user } = await getCrm();
   // Mío, o de un compañero de equipo que comparte sus contactos conmigo.
   const relacion =
@@ -133,12 +145,36 @@ export default async function ContactoPage({ params }: { params: Promise<{ id: s
           </p>
         </div>
 
+        {flags.zohoContactos ? (
+          <div className="mt-4 border-t border-ink/10 pt-4">
+            <SectionTitle>Zoho CRM</SectionTitle>
+            {p.zoho_id ? (
+              <Suspense fallback={<p className="text-sm text-text-muted">Comparando con Zoho…</p>}>
+                <EstadoZoho persona={p} editable={!compartido || user.isAdmin} />
+              </Suspense>
+            ) : (
+              <div className="space-y-3">
+                {avisoZoho === "error" ? (
+                  <Notice tone="danger">El contacto se ha guardado, pero no se pudo pasar a Zoho. Vuelve a intentarlo con el botón.</Notice>
+                ) : null}
+                <BotonCrearEnZoho personaId={p.id} tieneEmail={!!p.email} />
+              </div>
+            )}
+          </div>
+        ) : null}
+
         {compartido ? null : (
           <div className="mt-4 border-t border-ink/10 pt-4">
             <ContactoAcciones relacionId={relacion.id} estado={relacion.estado} tieneEtiquetas={p.etiquetas.length > 0} />
           </div>
         )}
       </section>
+
+      {flags.zohoContactos && user.canSeeInversion && p.zoho_id ? (
+        <Suspense fallback={<InversionCargando />}>
+          <InversionZoho zohoId={p.zoho_id} />
+        </Suspense>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className={`${card} p-4`}>

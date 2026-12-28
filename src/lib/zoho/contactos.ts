@@ -1,7 +1,10 @@
 /**
- * Paso a Zoho al marcar Contactado en un hito (ZOHO_SYNC_ENABLED=1):
+ * Contactos en Zoho, por dos caminos:
+ *
+ * A. El botón «Crear en Zoho» de la ficha (ZOHO_CONTACTOS_ENABLED=1): solo el contacto.
+ * B. Al marcar Contactado en un hito (ZOHO_SYNC_ENABLED=1):
  * 1. Contacto por email: si no existe se crea con propietario = el empleado que
- *    contacta; si existe solo se completan teléfono y cargo vacíos.
+ *    contacta; si existe solo se completan los datos vacíos.
  * 2. Campaign del hito (módulo estándar Campaigns): se crea la primera vez.
  * 3. El contacto se añade a la Campaign con el estado de miembro configurado.
  *
@@ -10,7 +13,8 @@
  */
 import { crmService } from "@/lib/db/service";
 import { flags } from "@/lib/flags";
-import { zohoApi } from "@/lib/zoho/client";
+import { zohoApi, zohoEscribir } from "@/lib/zoho/client";
+import { compararContacto, partirNombre, type CampoZoho, type DatosContacto, type Diferencia } from "@/lib/zoho/comparar";
 
 /**
  * Valor de Member_Status (Campaigns → Contacts) para «Contactado». Zoho solo
@@ -65,10 +69,180 @@ async function camposContacto(): Promise<{ telefono: string | null; cargo: strin
   return camposCache;
 }
 
-function partirNombre(nombre: string): { First_Name?: string; Last_Name: string } {
-  const partes = nombre.trim().split(/\s+/);
-  if (partes.length === 1) return { Last_Name: partes[0]! };
-  return { First_Name: partes[0], Last_Name: partes.slice(1).join(" ") };
+interface PersonaZoho extends DatosContacto {
+  id: string;
+  cargo: string | null;
+  zoho_id: string | null;
+}
+
+async function leerPersona(personaId: string): Promise<PersonaZoho> {
+  const { data, error } = await crmService()
+    .from("personas")
+    .select("id, nombre, email, telefono, cargo, zoho_id")
+    .eq("id", personaId)
+    .single();
+  if (error || !data) throw new Error("Persona no encontrada");
+  return data as unknown as PersonaZoho;
+}
+
+interface ContactoZoho extends DatosContacto {
+  cargo: string | null;
+}
+
+/** El contacto tal y como está en Zoho; null si se ha borrado allí. */
+async function leerContacto(zohoId: string): Promise<ContactoZoho | null> {
+  const campo = await camposContacto();
+  const fields = ["First_Name", "Last_Name", "Email", campo.telefono, campo.cargo].filter(Boolean).join(",");
+  const r = await zohoApi<{ data?: Record<string, string | null>[] }>(`/Contacts/${encodeURIComponent(zohoId)}?fields=${fields}`);
+  const c = r.data?.[0];
+  if (!c) return null;
+  return {
+    nombre: [c.First_Name, c.Last_Name].filter(Boolean).join(" ") || null,
+    email: c.Email ?? null,
+    telefono: (campo.telefono && c[campo.telefono]) || null,
+    cargo: (campo.cargo && c[campo.cargo]) || null,
+  };
+}
+
+/** Rellena lo que falta en cada lado con lo que tiene el otro. Nunca sobrescribe. */
+async function completarHuecos(persona: PersonaZoho, zohoId: string, enZoho: ContactoZoho): Promise<void> {
+  const campo = await camposContacto();
+  const aZoho: Record<string, unknown> = {};
+  if (!enZoho.email && persona.email) aZoho.Email = persona.email;
+  if (campo.telefono && !enZoho.telefono && persona.telefono) aZoho[campo.telefono] = persona.telefono;
+  if (campo.cargo && !enZoho.cargo && persona.cargo) aZoho[campo.cargo] = persona.cargo;
+  if (Object.keys(aZoho).length > 0) await zohoEscribir("PUT", `/Contacts/${zohoId}`, aZoho);
+
+  const aApp: Record<string, string> = {};
+  if (!persona.telefono && enZoho.telefono) aApp.telefono = enZoho.telefono;
+  if (!persona.cargo && enZoho.cargo) aApp.cargo = enZoho.cargo;
+  if (Object.keys(aApp).length > 0) await crmService().from("personas").update(aApp).eq("id", persona.id);
+}
+
+async function enlazar(personaId: string, zohoId: string): Promise<void> {
+  const db = crmService();
+  // Zoho busca también por el correo secundario: dos personas podrían dar con el mismo contacto.
+  const { data: otra } = await db.from("personas").select("nombre").eq("zoho_id", zohoId).neq("id", personaId).limit(1).maybeSingle();
+  if (otra) throw new Error(`Ese contacto de Zoho ya está enlazado con ${otra.nombre as string}`);
+  const { error } = await db.from("personas").update({ zoho_id: zohoId }).eq("id", personaId);
+  if (error) throw new Error(`No se pudo guardar el enlace con Zoho: ${error.message}`);
+}
+
+/**
+ * Deja a la persona enlazada con su contacto de Zoho: el que ya tenía, el que
+ * exista con su correo o, si no hay ninguno, uno nuevo a nombre del empleado.
+ */
+export async function asegurarContacto(
+  personaId: string,
+  empleadoEmail: string,
+): Promise<{ zohoId: string; resultado: "creado" | "enlazado" }> {
+  const persona = await leerPersona(personaId);
+
+  if (persona.zoho_id) {
+    const actual = await leerContacto(persona.zoho_id);
+    if (actual) {
+      await completarHuecos(persona, persona.zoho_id, actual);
+      return { zohoId: persona.zoho_id, resultado: "enlazado" };
+    }
+    // Lo han borrado en Zoho: se busca o se crea de nuevo.
+  }
+  if (!persona.email) throw new Error("Falta el correo: Zoho lo necesita para no duplicar contactos");
+
+  const encontrados = await zohoApi<{ data?: { id: string; Email: string | null }[] }>(
+    `/Contacts/search?email=${encodeURIComponent(persona.email)}&fields=Email`,
+  );
+  const lista = encontrados.data ?? [];
+  const existente = lista.find((c) => c.Email?.toLowerCase() === persona.email) ?? lista[0];
+  if (existente) {
+    await enlazar(personaId, existente.id);
+    const enZoho = await leerContacto(existente.id);
+    if (enZoho) await completarHuecos(persona, existente.id, enZoho);
+    return { zohoId: existente.id, resultado: "enlazado" };
+  }
+
+  const campo = await camposContacto();
+  const owner = await zohoUserId(empleadoEmail);
+  const zohoId = await zohoEscribir("POST", "/Contacts", {
+    ...partirNombre(persona.nombre ?? persona.email),
+    Email: persona.email,
+    ...(campo.telefono && persona.telefono ? { [campo.telefono]: persona.telefono } : {}),
+    ...(campo.cargo && persona.cargo ? { [campo.cargo]: persona.cargo } : {}),
+    ...(owner ? { Owner: { id: owner } } : {}),
+  });
+  await enlazar(personaId, zohoId);
+  return { zohoId, resultado: "creado" };
+}
+
+/** Diferencias de una persona ya enlazada; null si el contacto ya no existe en Zoho. */
+export async function diferenciasConZoho(datos: DatosContacto, zohoId: string): Promise<Diferencia[] | null> {
+  const enZoho = await leerContacto(zohoId);
+  return enZoho ? compararContacto(datos, enZoho) : null;
+}
+
+/** El valor que hay ahora en Zoho para un campo (se relee: el cliente no lo manda). */
+export async function valorEnZoho(personaId: string, campo: CampoZoho): Promise<string | null> {
+  const { zoho_id } = await leerPersona(personaId);
+  if (!zoho_id) throw new Error("El contacto no está enlazado con Zoho");
+  return (await leerContacto(zoho_id))?.[campo]?.trim() || null;
+}
+
+/** Lleva a Zoho el valor de ImparComm de un campo. */
+export async function llevarAZoho(personaId: string, campo: CampoZoho): Promise<void> {
+  const persona = await leerPersona(personaId);
+  if (!persona.zoho_id) throw new Error("El contacto no está enlazado con Zoho");
+  const valor = persona[campo]?.trim();
+  if (!valor) throw new Error("En ImparComm ese dato está vacío");
+  let datos: Record<string, unknown>;
+  if (campo === "nombre") datos = partirNombre(valor);
+  else if (campo === "email") datos = { Email: valor };
+  else {
+    const { telefono } = await camposContacto();
+    if (!telefono) throw new Error("Zoho no tiene un campo de teléfono en Contactos");
+    datos = { [telefono]: valor };
+  }
+  await zohoEscribir("PUT", `/Contacts/${persona.zoho_id}`, datos);
+}
+
+/**
+ * Enlaza las personas sin enlace cuyo correo coincide con el principal de un
+ * contacto de Zoho. Solo guarda el enlace: no escribe nada en Zoho.
+ */
+export async function enlazarExistentes(): Promise<{ revisadas: number; enlazadas: number }> {
+  const db = crmService();
+  const pendientes: { id: string; email: string }[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await db
+      .from("personas")
+      .select("id, email")
+      .is("zoho_id", null)
+      .not("email", "is", null)
+      .order("id")
+      .range(desde, desde + 999);
+    if (error) throw new Error(`personas: ${error.message}`);
+    pendientes.push(...(data as { id: string; email: string }[]));
+    if (data.length < 1000) break;
+  }
+
+  let enlazadas = 0;
+  // Comas y paréntesis son sintaxis del criterio de Zoho.
+  const buscables = pendientes.filter((p) => !/[(),\\\s]/.test(p.email));
+  for (let i = 0; i < buscables.length; i += 50) {
+    const lote = new Map(buscables.slice(i, i + 50).map((p) => [p.email.toLowerCase(), p.id]));
+    const q = new URLSearchParams({ criteria: `(Email:in:${[...lote.keys()].join(",")})`, fields: "Email", per_page: "200" });
+    const r = await zohoApi<{ data?: { id: string; Email: string | null }[] }>(`/Contacts/search?${q}`);
+    for (const c of r.data ?? []) {
+      const personaId = lote.get(c.Email?.toLowerCase() ?? "");
+      if (!personaId) continue;
+      try {
+        await enlazar(personaId, c.id);
+        enlazadas += 1;
+        lote.delete(c.Email!.toLowerCase());
+      } catch (err) {
+        console.warn("[zoho] enlazarExistentes", err instanceof Error ? err.message : err);
+      }
+    }
+  }
+  return { revisadas: pendientes.length, enlazadas };
 }
 
 export async function registrarContactoEnZoho(input: {
@@ -89,66 +263,21 @@ export async function registrarContactoEnZoho(input: {
   if (!flags.zoho) return marcar("desactivado");
 
   try {
-    const [{ data: persona }, { data: hito }] = await Promise.all([
-      db.from("personas").select("id, nombre, email, telefono, cargo, zoho_id").eq("id", input.personaId).single(),
-      db.from("hitos").select("id, nombre, zoho_campaign_id").eq("id", input.hitoId).single(),
-    ]);
-    if (!persona || !hito) throw new Error("Persona o hito no encontrados");
-    if (!persona.email) throw new Error("La persona no tiene email: Zoho deduplica por email");
+    const { data: hito } = await db.from("hitos").select("id, nombre, zoho_campaign_id").eq("id", input.hitoId).single();
+    if (!hito) throw new Error("Hito no encontrado");
 
     // 1. Contacto
-    let contactId = persona.zoho_id as string | null;
-    if (!contactId) {
-      const found = await zohoApi<{ data?: { id: string }[] }>(
-        `/Contacts/search?email=${encodeURIComponent(persona.email as string)}`,
-      );
-      contactId = found.data?.[0]?.id ?? null;
-    }
-    const campo = await camposContacto();
-    const campos: Record<string, unknown> = {
-      ...partirNombre(persona.nombre as string),
-      Email: persona.email,
-      ...(campo.telefono && persona.telefono ? { [campo.telefono]: persona.telefono } : {}),
-      ...(campo.cargo && persona.cargo ? { [campo.cargo]: persona.cargo } : {}),
-    };
-    if (contactId) {
-      // Contacto existente: solo se completan teléfono y cargo vacíos; nunca se
-      // sobrescribe lo que ya hay en Zoho.
-      const leer = [campo.telefono, campo.cargo].filter(Boolean).join(",") || "Email";
-      const actual = await zohoApi<{ data?: Record<string, unknown>[] }>(`/Contacts/${contactId}?fields=${leer}`);
-      const enZoho = actual.data?.[0] ?? {};
-      const completar: Record<string, unknown> = {};
-      if (campo.telefono && !enZoho[campo.telefono] && persona.telefono) completar[campo.telefono] = persona.telefono;
-      if (campo.cargo && !enZoho[campo.cargo] && persona.cargo) completar[campo.cargo] = persona.cargo;
-      if (Object.keys(completar).length > 0) {
-        await zohoApi(`/Contacts/${contactId}`, { method: "PUT", body: JSON.stringify({ data: [completar] }) });
-      }
-    } else {
-      const owner = await zohoUserId(input.empleadoEmail);
-      const creado = await zohoApi<{ data: { details: { id: string } }[] }>("/Contacts", {
-        method: "POST",
-        body: JSON.stringify({ data: [{ ...campos, ...(owner ? { Owner: { id: owner } } : {}) }] }),
-      });
-      contactId = creado.data[0]!.details.id;
-    }
-    if (contactId !== persona.zoho_id) await db.from("personas").update({ zoho_id: contactId }).eq("id", persona.id);
+    const { zohoId: contactId } = await asegurarContacto(input.personaId, input.empleadoEmail);
 
     // 2. Campaign del hito
     let campaignId = hito.zoho_campaign_id as string | null;
     if (!campaignId) {
-      const creada = await zohoApi<{ data: { details: { id: string } }[] }>("/Campaigns", {
-        method: "POST",
-        body: JSON.stringify({ data: [{ Campaign_Name: hito.nombre, Status: "Active" }] }),
-      });
-      campaignId = creada.data[0]!.details.id;
+      campaignId = await zohoEscribir("POST", "/Campaigns", { Campaign_Name: hito.nombre, Status: "Active" });
       await db.from("hitos").update({ zoho_campaign_id: campaignId }).eq("id", hito.id);
     }
 
     // 3. Miembro de la Campaign
-    await zohoApi(`/Campaigns/${campaignId}/Contacts/${contactId}`, {
-      method: "PUT",
-      body: JSON.stringify({ data: [{ Member_Status: estadoMiembro() }] }),
-    });
+    await zohoEscribir("PUT", `/Campaigns/${campaignId}/Contacts/${contactId}`, { Member_Status: estadoMiembro() });
 
     return marcar("ok");
   } catch (err) {
