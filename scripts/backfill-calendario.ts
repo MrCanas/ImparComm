@@ -2,7 +2,7 @@
  * Recarga histórica del calendario de un empleado (mismo camino que el cron,
  * pero con la ventana que se pida y sin borrar reuniones ausentes).
  *
- *   npx tsx scripts/backfill-calendario.ts <email> [dias=365] [--dry]
+ *   npx tsx scripts/backfill-calendario.ts <email> [dias=365] [--dry]   (más los próximos 60 días)
  *
  * --dry es la prueba de calidad: solo lee Graph y da un informe verde/ámbar/rojo
  * de lo que se guardaría; no escribe en la base de datos.
@@ -21,13 +21,15 @@ async function main() {
   const dias = Number(diasArg ?? 365);
 
   const { empleadosActivos } = await import("@/lib/db/service");
-  const { sincronizarEmpleado } = await import("@/lib/graph/calendario");
+  const { sincronizarEmpleado, VENTANA_ADELANTE_DIAS } = await import("@/lib/graph/calendario");
 
   const empleado = (await empleadosActivos()).find((e) => e.email.toLowerCase() === email.toLowerCase());
   if (!empleado) throw new Error(`${email} no es un empleado activo`);
 
-  const hasta = new Date();
-  const desde = new Date(hasta.getTime() - dias * DIA_MS);
+  // Hacia atrás `dias`; hacia delante la misma ventana que la captura, para que la Agenda tenga las próximas semanas.
+  const ahora = Date.now();
+  const hasta = new Date(ahora + VENTANA_ADELANTE_DIAS * DIA_MS);
+  const desde = new Date(ahora - dias * DIA_MS);
   console.log(`${empleado.email} (${empleado.id}) · ${desde.toISOString()} → ${hasta.toISOString()}${dry ? " · DRY" : ""}`);
 
   if (dry) {
